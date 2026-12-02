@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="lv">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Euro Truck Simulator 3: Next-Gen Multiplayer</title>
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #0b0f19;
+            color: #fff;
+            user-select: none;
+        }
+        #canvas-container {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+        /* HUD un saskarne */
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+        .hud-panel {
+            background: rgba(15, 23, 42, 0.85);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            padding: 15px 25px;
+            pointer-events: auto;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+        #top-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .stat-group {
+            display: flex;
+            gap: 20px;
+            font-size: 18px;
+            font-weight: 600;
+        }
+        .stat-item span {
+            color: #38bdf8;
+        }
+        #dashboard {
+            align-self: center;
+            display: flex;
+            gap: 40px;
+            align-items: center;
+            text-align: center;
+            border-radius: 50% 50% 12px 12px / 20px 20px 12px 12px;
+            background: rgba(10, 15, 30, 0.9);
+            border: 2px solid #334155;
+            padding: 10px 40px;
+        }
+        .speed-val {
+            font-size: 42px;
+            font-weight: bold;
+            color: #4ade80;
+            font-family: monospace;
+        }
+        .gear-val {
+            font-size: 32px;
+            font-weight: bold;
+            color: #fbbf24;
+            font-family: monospace;
+        }
+        /* Minimapa un tērzēšana */
+        #minimap-container {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            width: 200px;
+            height: 200px;
+            background: rgba(15, 23, 42, 0.9);
+            border: 2px solid #334155;
+            border-radius: 50%;
+            overflow: hidden;
+            pointer-events: auto;
+        }
+        #minimap-canvas {
+            width: 100%;
+            height: 100%;
+        }
+        #chat-box {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            width: 320px;
+            height: 180px;
+            background: rgba(15, 23, 42, 0.85);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            pointer-events: auto;
+            overflow: hidden;
+        }
+        #chat-messages {
+            flex: 1;
+            padding: 10px;
+            overflow-y: auto;
+            font-size: 13px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+        #chat-input {
+            background: rgba(0,0,0,0.5);
+            border: none;
+            border-top: 1px solid #334155;
+            color: #fff;
+            padding: 8px 12px;
+            font-size: 13px;
+            outline: none;
+        }
+        /* Galvenā izvēlne */
+        #menu-screen {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle at center, #1e293b 0%, #0f172a 100%);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+        }
+        .menu-box {
+            background: rgba(30, 41, 59, 0.9);
+            padding: 40px;
+            border-radius: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 25px 50px rgba(0,0,0,0.7);
+            text-align: center;
+            width: 400px;
+        }
+        .menu-box h1 {
+            margin-top: 0;
+            color: #38bdf8;
+            font-size: 28px;
+            margin-bottom: 10px;
+        }
+        .menu-box p {
+            color: #94a3b8;
+            font-size: 14px;
+            margin-bottom: 25px;
+        }
+        .menu-input {
+            width: 100%;
+            padding: 12px;
+            background: #0f172a;
+            border: 1px solid #334155;
+            border-radius: 8px;
+            color: #fff;
+            font-size: 16px;
+            margin-bottom: 20px;
+            box-sizing: border-box;
+            outline: none;
+        }
+        .menu-btn {
+            width: 100%;
+            padding: 14px;
+            background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%);
+            border: none;
+            border-radius: 8px;
+            color: #white;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.3s;
+            box-shadow: 0 4px 15px rgba(14, 165, 233, 0.4);
+        }
+        .menu-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(14, 165, 233, 0.6);
+        }
+        /* Norādījumu lodziņš */
+        #controls-hint {
+            position: absolute;
+            top: 80px;
+            left: 20px;
+            background: rgba(15, 23, 42, 0.85);
+            padding: 15px;
+            border-radius: 10px;
+            font-size: 13px;
+            border: 1px solid rgba(255,255,255,0.1);
+            pointer-events: auto;
+        }
+        #controls-hint kbd {
+            background: #334155;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: monospace;
+            color: #38bdf8;
+        }
+    </style>
+    <!-- Three.js un Firebase skripti -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+</head>
+<body>
+
+    <!-- Galvenā izvēlne -->
+    <div id="menu-screen">
+        <div class="menu-box">
+            <h1>ETS 3: Next-Gen</h1>
+            <p>Eiropas un Baltijas kravu pārvadājumi</p>
+            <input type="text" id="driver-name-input" class="menu-input" placeholder="Ievadi savu vārdu..." value="Šoferis #1">
+            <button class="menu-btn" onclick="startGame()">SĀKT SPĒLI</button>
+        </div>
+    </div>
+
+    <!-- 3D spēles skats -->
+    <div id="canvas-container"></div>
+
+    <!-- Interfeiss (HUD) -->
+    <div id="ui-layer" style="display: none;">
+        <div id="top-bar">
+            <div class="hud-panel stat-group">
+                <div class="stat-item">Nauda: <span id="money-display">€25,000</span></div>
+                <div class="stat-item">XP: <span id="xp-display">150</span></div>
+                <div class="stat-item">Krava: <span id="cargo-display">Nav kravas</span></div>
+            </div>
+            <div class="hud-panel stat-group">
+                <div class="stat-item">Degviela: <span id="fuel-display">100%</span></div>
+                <div class="stat-item">Laiks: <span id="time-display">12:00</span></div>
+            </div>
+        </div>
+
+        <div id="dashboard">
+            <div>
+                <div style="font-size: 11px; color: #94a3b8; text-transform: uppercase;">Ātrums</div>
+                <div class="speed-val"><span id="speed-display">0</span> <span style="font-size: 16px;">km/h</span></div>
+            </div>
+            <div>
+                <div style="font-size: 11px; color: #94a3b8; text-transform: uppercase;">Ātrums.</div>
+                <div class="gear-val" id="gear-display">N</div>
+            </div>
+            <div>
+                <div style="font-size: 11px; color: #94a3b8; text-transform: uppercase;">Dzinējs</div>
+                <div style="font-size: 18px; font-weight: bold; color: #38bdf8;" id="rpm-display">800 RPM</div>
+            </div>
+        </div>
+    </div>
+
+    <div id="controls-hint" style="display: none;">
+        <b>Vadība:</b><br>
+        <kbd>W</kbd> <kbd>S</kbd> Gāze / Bremzes<br>
+        <kbd>A</kbd> <kbd>D</kbd> Pagriezieni<br>
+        <kbd>H</kbd> Pneimatiskā taure<br>
+        <kbd>C</kbd> Mainīt kameru<br>
+        <kbd>L</kbd> Gaismas / Bākugunis<br>
+        <kbd>ENTER</kbd> Paņemt kravu
+    </div>
+
+    <!-- Minimapa un Čats -->
+    <div id="minimap-container" style="display: none;">
+        <canvas id="minimap-canvas" width="200" height="200"></canvas>
+    </div>
+
+    <div id="chat-box" style="display: none;">
+        <div id="chat-messages"></div>
+        <input type="text" id="chat-input" placeholder="Rakstīt čatā (CB Ch.19)..." onkeydown="handleChatInput(event)">
+    </div>
+
+    <script>
+        // --- FIREBASE KONFIGURĀCIJA ---
+        const firebaseConfig = {
+            databaseURL: "https://msinas-default-rtdb.europe-west1.firebasedatabase.app/"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        // --- SPĒLES MAINĪGIE ---
+        let scene, camera, renderer, clock;
+        let truck, trailer;
+        let wheels = [];
+        let keys = {};
+        let driverName = "Šoferis";
+        let playerId = 'player_' + Math.random().toString(36.substr(2, 9));
+        let money = 25000;
+        let xp = 150;
+        let fuel = 100;
+        let speed = 0;
+        let gear = 1;
+        let maxSpeed = 110;
+        let rpm = 800;
+        let engineOn = true;
+        let lightsOn = false;
+        let cameraMode = 0; // 0: Aizmugurē, 1: Kabīne, 2: Tālumā
+        let currentCargo = null;
+        let gameStarted = false;
+
+        // Pasaules un pilsētu dati
+        const cities = [
+            { name: "Rīga", x: 0, z: 0 },
+            { name: "Valmiera", x: 200, z: -400 },
+            { name: "Smiltene", x: 400, z: -350 },
+            { name: "Tallina", x: 100, z: -900 },
+            { name: "Vilnius", x: -100, z: 800 },
+            { name: "Liepāja", x: -700, z: 200 },
+            { name: "Berlīne", x: -1500, z: 1500 },
+            { name: "Varšava", x: -500, z: 1800 }
+        ];
+
+        let otherPlayers = {};
+        let remotePlayersData = {};
+
+        function startGame() {
+            const inputVal = document.getElementById('driver-name-input').value.trim();
+            if (inputVal) driverName = inputVal;
+
+            document.getElementById('menu-screen').style.display = 'none';
+            document.getElementById('ui-layer').style.display = 'flex';
+            document.getElementById('controls-hint').style.display = 'block';
+            document.getElementById('minimap-container').style.display = 'block';
+            document.getElementById('chat-box').style.display = 'flex';
+
+            gameStarted = true;
+            initThreeJS();
+            initMultiplayer();
+            animate();
+        }
+
+        // --- THREE.JS INICIALIZĀCIJA ---
+        function initThreeJS() {
+            const container = document.getElementById('canvas-container');
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x1a2332);
+            scene.fog = new THREE.FogExp2(0x1a2332, 0.0015);
+
+            camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.5, 5000);
+            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            container.appendChild(renderer.domElement);
+
+            clock = new THREE.Clock();
+
+            // Apgaismojums
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+            scene.add(ambientLight);
+
+            const sunLight = new THREE.DirectionalLight(0xfffaed, 1.2);
+            sunLight.position.set(500, 1000, 500);
+            sunLight.castShadow = true;
+            sunLight.shadow.mapSize.width = 2048;
+            sunLight.shadow.mapSize.height = 2048;
+            sunLight.shadow.camera.near = 0.5;
+            sunLight.shadow.camera.far = 3000;
+            const d = 1000;
+            sunLight.shadow.camera.left = -d;
+            sunLight.shadow.camera.right = d;
+            sunLight.shadow.camera.top = d;
+            sunLight.shadow.camera.bottom = -d;
+            scene.add(sunLight);
+
+            // Debesis un Zeme
+            const planeGeo = new THREE.PlaneGeometry(10000, 10000);
+            const planeMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.9 });
+            const ground = new THREE.Mesh(planeGeo, planeMat);
+            ground.rotation.x = -Math.PI / 2;
+            ground.receiveShadow = true;
+            scene.add(ground);
+
+            // Ceļu tīkls un pilsētas
+            createWorldMap();
+
+            // Fūres izveide
+            createTruck();
+
+            window.addEventListener('resize', onWindowResize, false);
+            window.addEventListener('keydown', (e) => keys[e.code] = true);
+            window.addEventListener('keyup', (e) => keys[e.code] = false);
+        }
+
+        function createWorldMap() {
+            // Šosejas un pilsētu ēkas
+            const roadMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.8 });
+            
+            // Galvenā šosejas krustojumu sistēma
+            const mainRoadX = new THREE.Mesh(new THREE.PlaneGeometry(10000, 30), roadMat);
+            mainRoadX.rotation.x = -Math.PI / 2;
+            mainRoadX.position.y = 0.1;
+            scene.add(mainRoadX);
+
+            const mainRoadZ = new THREE.Mesh(new THREE.PlaneGeometry(30, 10000), roadMat);
+            mainRoadZ.rotation.x = -Math.PI / 2;
+            mainRoadZ.position.y = 0.1;
+            scene.add(mainRoadZ);
+
+            // Pilsētu un benzīntanku izvietojums
+            cities.forEach(city => {
+                // Pilsētas centrs (laukums)
+                const cityGeo = new THREE.BoxGeometry(150, 2, 150);
+                const cityMat = new THREE.MeshStandardMaterial({ color: 0x334155 });
+                const cityMesh = new THREE.Mesh(cityGeo, cityMat);
+                cityMesh.position.set(city.x, 1, city.z);
+                scene.add(cityMesh);
+
+                // Pilsētas nosaukums 3D
+                // Ēkas pilsētā
+                for(let i = 0; i < 12; i++) {
+                    const h = 40 + Math.random() * 80;
+                    const bGeo = new THREE.BoxGeometry(25, h, 25);
+                    const bMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.5 });
+                    const bMesh = new THREE.Mesh(bGeo, bMat);
+                    const angle = (i / 12) * Math.PI * 2;
+                    bMesh.position.set(city.x + Math.cos(angle)*60, h/2, city.z + Math.sin(angle)*60);
+                    bMesh.castShadow = true;
+                    bMesh.receiveShadow = true;
+                    scene.add(bMesh);
+                }
+            });
+        }
+
+        function createTruck() {
+            truck = new THREE.Group();
+
+            // Kabīne
+            const cabGeo = new THREE.BoxGeometry(2.4, 2.8, 3.2);
+            const cabMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, metalness: 0.8, roughness: 0.2 });
+            const cab = new THREE.Mesh(cabGeo, cabMat);
+            cab.position.y = 1.6;
+            cab.castShadow = true;
+            truck.add(cab);
+
+            // Šasija un riteņi
+            const chassisGeo = new THREE.BoxGeometry(2.3, 0.6, 6);
+            const chassisMat = new THREE.MeshStandardMaterial({ color: 0x0f172a });
+            const chassis = new THREE.Mesh(chassisGeo, chassisMat);
+            chassis.position.y = 0.8;
+            truck.add(chassis);
+
+            const wheelGeo = new THREE.CylinderGeometry(0.5, 0.5, 0.4, 24);
+            wheelGeo.rotateZ(Math.PI / 2);
+            const wheelMat = new THREE.MeshStandardMaterial({ color: 0x111827 });
+
+            const wheelPositions = [
+                {-1.2, 0.5, 2}, {1.2, 0.5, 2},
+                {-1.2, 0.5, -1.5}, {1.2, 0.5, -1.5},
+                {-1.2, 0.5, -2.5}, {1.2, 0.5, -2.5}
+            ];
+
+            wheelPositions.forEach(pos => {
+                const wheel = new THREE.Mesh(wheelGeo, wheelMat);
+                wheel.position.set(pos[0], pos[1], pos[2]);
+                truck.add(wheel);
+                wheels.push(wheel);
+            });
+
+            truck.position.set(0, 0, 0);
+            scene.add(truck);
+        }
+
+        // --- MULTIPLAYER AR FIREBASE ---
+        let myDataRef;
+        function initMultiplayer() {
+            myDataRef = db.ref('players/' + playerId);
+            myDataRef.set({
+                name: driverName,
+                x: 0, z: 0, rot: 0,
+                speed: 0,
+                color: '#0284c7'
+            });
+            myDataRef.onDisconnect().remove();
+
+            // Klausīties citus spēlētājus
+            db.ref('players').on('value', (snapshot) => {
+                const val = snapshot.val();
+                if (!val) return;
+                remotePlayersData = val;
+                updateRemotePlayers();
+            });
+
+            // Čata klausīšanās
+            db.ref('chat').limitToLast(20).on('child_added', (snapshot) => {
+                const msg = snapshot.val();
+                appendChatMessage(msg.name, msg.text);
+            });
+        }
+
+        function updateRemotePlayers() {
+            Object.keys(remotePlayersData).forEach(id => {
+                if (id === playerId) return;
+                const pData = remotePlayersData[id];
+
+                if (!otherPlayers[id]) {
+                    // Izveidot cita spēlētāja fūri
+                    const pTruck = new THREE.Group();
+                    const cabGeo = new THREE.BoxGeometry(2.4, 2.8, 3.2);
+                    const cabMat = new THREE.MeshStandardMaterial({ color: 0xe11d48, metalness: 0.8, roughness: 0.2 });
+                    const cab = new THREE.Mesh(cabGeo, cabMat);
+                    cab.position.y = 1.6;
+                    pTruck.add(cab);
+                    scene.add(pTruck);
+                    otherPlayers[id] = pTruck;
+                }
+
+                // Atjaunināt pozīciju
+                const pTruck = otherPlayers[id];
+                pTruck.position.set(pData.x, 0, pData.z);
+                pTruck.rotation.y = pData.rot;
+            });
+
+            // Dzēst izgājušos spēlētājus
+            Object.keys(otherPlayers).forEach(id => {
+                if (!remotePlayersData[id]) {
+                    scene.remove(otherPlayers[id]);
+                    delete otherPlayers[id];
+                }
+            });
+        }
+
+        function handleChatInput(e) {
+            if (e.key === 'Enter') {
+                const input = document.getElementById('chat-input');
+                const text = input.value.trim();
+                if (text) {
+                    db.ref('chat').push({
+                        name: driverName,
+                        text: text,
+                        time: Date.now()
+                    });
+                    input.value = '';
+                }
+            }
+        }
+
+        function appendChatMessage(name, text) {
+            const chatBox = document.getElementById('chat-messages');
+            const div = document.createElement('div');
+            div.innerHTML = `<b>${name}:</b> ${text}`;
+            chatBox.appendChild(div);
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+        // --- SPĒLES CIKLS ---
+        let steeringVal = 0;
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const delta = clock.getDelta();
+
+            if (gameStarted && truck) {
+                // Vadība
+                if (keys['KeyW']) {
+                    speed = Math.min(speed + 15 * delta, maxSpeed);
+                } else if (keys['KeyS']) {
+                    speed = Math.max(speed - 25 * delta, -30);
+                } else {
+                    speed *= 0.98; // Berze
+                }
+
+                if (keys['KeyA']) steeringVal += 1.5 * delta;
+                else if (keys['KeyD']) steeringVal -= 1.5 * delta;
+                else steeringVal *= 0.9;
+
+                steeringVal = Math.max(-0.6, Math.min(0.6, steeringVal));
+
+                truck.rotation.y += steeringVal * (speed / maxSpeed) * delta * 3;
+                truck.translateZ(speed * delta);
+
+                // UI atjaunināšana
+                document.getElementById('speed-display').innerText = Math.round(Math.abs(speed));
+                document.getElementById('rpm-display').innerText = Math.round(800 + Math.abs(speed) * 35) + ' RPM';
+
+                // Kameras skats
+                if (cameraMode === 0) {
+                    // Aizmugurējais skats
+                    const idealOffset = new THREE.Vector3(0, 5, -12).applyQuaternion(truck.quaternion);
+                    camera.position.lerp(truck.position.clone().add(idealOffset), 0.1);
+                    camera.lookAt(truck.position.clone().add(new THREE.Vector3(0, 2, 2)));
+                }
+
+                // Sinhronizācija ar Firebase (katru kadru vai biežāk)
+                if (Math.random() < 0.2 && myDataRef) {
+                    myDataRef.update({
+                        x: truck.position.x,
+                        z: truck.position.z,
+                        rot: truck.rotation.y,
+                        speed: Math.round(speed)
+                    });
+                }
+
+                // Minimapas zīmēšana
+                drawMinimap();
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        function drawMinimap() {
+            const canvas = document.getElementById('minimap-canvas');
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, 200, 200);
+
+            // Fons
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(0, 0, 200, 200);
+
+            // Centrs (Spēlētājs)
+            const cx = 100, cz = 100;
+            ctx.fillStyle = '#38bdf8';
+            ctx.beginPath();
+            ctx.arc(cx, cz, 5, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Citi spēlētāji minimapā
+            Object.keys(remotePlayersData).forEach(id => {
+                if (id === playerId) return;
+                const p = remotePlayersData[id];
+                const dx = (p.x - truck.position.x) / 15;
+                const dz = (p.z - truck.position.z) / 15;
+                if (Math.abs(dx) < 100 && Math.abs(dz) < 100) {
+                    ctx.fillStyle = '#e11d48';
+                    ctx.beginPath();
+                    ctx.arc(cx + dx, cz + dz, 4, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            });
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+    </script>
+</body>
+</html>
