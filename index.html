@@ -40,6 +40,7 @@
             width: 100%;
             height: 100%;
         }
+        canvas#three-canvas { filter: contrast(1.07) saturate(1.14) brightness(1.02); }
         ::-webkit-scrollbar {
             width: 5px;
             height: 5px;
@@ -868,6 +869,9 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.12;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x7dd3fc);
@@ -886,6 +890,8 @@ sunLight.shadow.mapSize.width = 2048;
 sunLight.shadow.mapSize.height = 2048;
 sunLight.shadow.camera.near = 10;
 sunLight.shadow.camera.far = 750;
+sunLight.shadow.bias = -0.0004;
+sunLight.shadow.normalBias = 0.35;
 const sd = 220;
 sunLight.shadow.camera.left = -sd;
 sunLight.shadow.camera.right = sd;
@@ -895,7 +901,21 @@ scene.add(sunLight);
 
 // Zemes virsma (8500 x 8500) + Baltijas un Ziemeļu jūra rietumos/ziemeļos
 const groundGeo = new THREE.PlaneGeometry(8800, 8800);
-const groundMat = new THREE.MeshLambertMaterial({ color: 0x36682e });
+function makeNoiseTex(base, vary, size, rep) {
+    const c = document.createElement('canvas'); c.width = c.height = size;
+    const g = c.getContext('2d');
+    g.fillStyle = base; g.fillRect(0, 0, size, size);
+    for (let i = 0; i < size * 14; i++) {
+        const v = Math.floor(Math.random() * vary * 2 - vary);
+        g.fillStyle = `rgba(${v > 0 ? 255 : 0},${v > 0 ? 255 : 20},${v > 0 ? 200 : 0},${Math.abs(v) / 400})`;
+        g.fillRect(Math.random() * size, Math.random() * size, 2 + Math.random() * 5, 2 + Math.random() * 5);
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep, rep);
+    t.anisotropy = 8; t.encoding = THREE.sRGBEncoding;
+    return t;
+}
+const groundMat = new THREE.MeshStandardMaterial({ map: makeNoiseTex('#3f7a35', 60, 256, 700), roughness: 0.96, metalness: 0 });
 const groundMesh = new THREE.Mesh(groundGeo, groundMat);
 groundMesh.rotation.x = -Math.PI / 2;
 groundMesh.receiveShadow = true;
@@ -903,13 +923,52 @@ scene.add(groundMesh);
 
 // Jūras ūdens plakne (Rietumos un Ziemeļos pie Liepājas, Tallinas, Stokholmas)
 const seaGeo = new THREE.PlaneGeometry(4200, 5200);
-const seaMat = new THREE.MeshPhongMaterial({ color: 0x0369a1, shininess: 90, transparent: true, opacity: 0.92 });
+const seaMat = new THREE.MeshPhongMaterial({ color: 0x0b7cb5, shininess: 140, specular: 0x9bd8ff, transparent: true, opacity: 0.93, map: makeNoiseTex('#1b8fc4', 90, 256, 90) });
 const seaMesh = new THREE.Mesh(seaGeo, seaMat);
 seaMesh.rotation.x = -Math.PI / 2;
 seaMesh.position.set(-2400, 0.03, -1550);
-scene.add(seaMesh);
+seaMesh.visible = false;
+const SEA_POLYS = [
+    [[-1900,450],[-1260,300],[-1150,-250],[-700,-500],[-380,-950],[-100,-1450],[80,-1950],[-300,-2500],[-1100,-2250],[-1190,-2900],[-1900,-2900]],
+    [[-2350,-2900],[-1900,-2900],[-1900,450],[-2350,450]],
+    [[-4400,-4400],[-2350,-4400],[-2350,-1500],[-2700,300],[-3000,1100],[-3250,1750],[-4400,1750]]
+];
+function inSea(x, z) {
+    return SEA_POLYS.some(P => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, zi] = P[i], [xj, zj] = P[j]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c; } return c; });
+}
+seaMat.map.repeat.set(1 / 70, 1 / 70);
+SEA_POLYS.forEach(P => {
+    const sh = new THREE.Shape(P.map(([x, z]) => new THREE.Vector2(x, -z)));
+    const m = new THREE.Mesh(new THREE.ShapeGeometry(sh), seaMat); m.rotation.x = -Math.PI / 2; m.position.y = 0.05; scene.add(m);
+});
+
+// Debess kupols ar gradientu, saules disku un zvaigznēm
+const skyUniforms = { uTop: { value: new THREE.Color(0x2563eb) }, uHor: { value: new THREE.Color(0x7dd3fc) }, uSunDir: { value: new THREE.Vector3(0.5, 0.7, 0.4).normalize() }, uStars: { value: 0 } };
+const skyDome = new THREE.Mesh(new THREE.SphereGeometry(1200, 32, 16), new THREE.ShaderMaterial({
+    uniforms: skyUniforms, side: THREE.BackSide, depthWrite: false, fog: false,
+    vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+    fragmentShader: 'varying vec3 vP; uniform vec3 uTop; uniform vec3 uHor; uniform vec3 uSunDir; uniform float uStars; float h(vec3 p){ return fract(sin(dot(floor(p*160.0), vec3(12.9,78.2,37.7)))*43758.5); } void main(){ float t = pow(clamp(vP.y,0.0,1.0),0.55); vec3 c = mix(uHor,uTop,t); float s = max(dot(vP,normalize(uSunDir)),0.0); c += vec3(1.0,0.85,0.55)*pow(s,900.0)*2.2 + vec3(1.0,0.6,0.3)*pow(s,8.0)*0.25; if(uStars>0.0 && h(vP)>0.9985) c += vec3(uStars); gl_FragColor = vec4(c,1.0); }'
+}));
+skyDome.renderOrder = -10; skyDome.frustumCulled = false;
+scene.add(skyDome);
+function setSky(hor, top, stars) { skyUniforms.uHor.value.copy(hor); skyUniforms.uTop.value.copy(top); skyUniforms.uStars.value = stars || 0; }
+
+// Mākoņi (sprite slāņi, lēni dreifē)
+const cloudTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+    for (let i = 0; i < 14; i++) { const x = 30 + Math.random() * 68, y = 44 + Math.random() * 40, r = 18 + Math.random() * 22, gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(255,255,255,0.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); }
+    return new THREE.CanvasTexture(c); })();
+const clouds = [];
+for (let i = 0; i < 60; i++) {
+    const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex, transparent: true, opacity: 0.85, depthWrite: false, fog: false }));
+    m.scale.set(260 + Math.random() * 260, 120 + Math.random() * 80, 1);
+    m.position.set((Math.random() - 0.5) * 2600, 170 + Math.random() * 90, (Math.random() - 0.5) * 2600);
+    scene.add(m); clouds.push(m);
+}
 
 // 6. CEĻU TĪKLS, PILSĒTAS, BIOMI UN INFRASTRUKTŪRA
+const asphaltTex = makeNoiseTex('#2b3038', 38, 256, 1);
+const lampPoleGeo = new THREE.CylinderGeometry(0.14, 0.2, 9, 6), lampPoleMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.6, metalness: 0.5 });
+const lampHeadGeo = new THREE.SphereGeometry(0.55, 8, 6), lampHeadMat = new THREE.MeshBasicMaterial({ color: 0xffd9a0 });
 function createHighway(x1, z1, x2, z2) {
     const dx = x2 - x1;
     const dz = z2 - z1;
@@ -923,7 +982,7 @@ function createHighway(x1, z1, x2, z2) {
     // 4 joslu plata šoseja (22 vienības plata)
     const roadMesh = new THREE.Mesh(
         new THREE.PlaneGeometry(22, len + 12),
-        new THREE.MeshLambertMaterial({ color: 0x1e2229 })
+        (() => { const t = asphaltTex.clone(); t.needsUpdate = true; t.repeat.set(3, (len + 12) / 14); return new THREE.MeshStandardMaterial({ map: t, roughness: 0.82, metalness: 0.05 }); })()
     );
     roadMesh.rotation.x = -Math.PI / 2;
     roadMesh.receiveShadow = true;
@@ -975,6 +1034,14 @@ function createHighway(x1, z1, x2, z2) {
         group.add(pL, pR);
     }
 
+    const lampN = Math.max(1, Math.floor(len / 120));
+    const poles = new THREE.InstancedMesh(lampPoleGeo, lampPoleMat, lampN * 2), heads = new THREE.InstancedMesh(lampHeadGeo, lampHeadMat, lampN * 2), mm = new THREE.Matrix4();
+    for (let i = 0; i < lampN; i++) for (let k = 0; k < 2; k++) {
+        const zl = -len / 2 + (i + 0.5) * (len / lampN), xl = k ? 12.8 : -12.8;
+        mm.makeTranslation(xl, 4.5, zl); poles.setMatrixAt(i * 2 + k, mm);
+        mm.makeTranslation(xl + (k ? -0.9 : 0.9), 9.1, zl); heads.setMatrixAt(i * 2 + k, mm);
+    }
+    poles.castShadow = true; group.add(poles, heads);
     scene.add(group);
 }
 
@@ -983,6 +1050,24 @@ ROADS.forEach(([id1, id2]) => {
     const c2 = cityMap[id2];
     if (c1 && c2) createHighway(c1.x, c1.z, c2.x, c2.z);
 });
+
+function makeWindowTex(lit) {
+    const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+    g.fillStyle = lit ? '#000' : '#b8c0cc'; g.fillRect(0, 0, 64, 64);
+    for (let y = 0; y < 8; y++) for (let x = 0; x < 6; x++) {
+        const on = Math.random() < 0.45;
+        g.fillStyle = lit ? (on ? '#ffd27a' : '#000') : (on ? '#e8f1ff' : '#1e293b');
+        g.fillRect(x * 10 + 3, y * 8 + 2, 6, 5);
+    }
+    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.encoding = THREE.sRGBEncoding; return t;
+}
+const cityBldMats = [], _winBase = makeWindowTex(false), _winLit = makeWindowTex(true);
+function makeBuildingMat(color, w, h) {
+    const a = _winBase.clone(), b = _winLit.clone(); a.needsUpdate = b.needsUpdate = true;
+    a.repeat.set(Math.max(1, Math.round(w / 6)), Math.max(1, Math.round(h / 8))); b.repeat.copy(a.repeat);
+    const m = new THREE.MeshStandardMaterial({ color, map: a, emissive: 0xffffff, emissiveMap: b, emissiveIntensity: 0, roughness: 0.75, metalness: 0.1 });
+    cityBldMats.push(m); return m;
+}
 
 // Pilsētu izbūve ar unikāliem orientieriem (Landmarks)
 const cityRings = {};
@@ -1022,7 +1107,7 @@ CITIES.forEach(city => {
         const d = 11 + (i % 2) * 5;
         const b = new THREE.Mesh(
             new THREE.BoxGeometry(w, h, d),
-            new THREE.MeshLambertMaterial({ color: palette[i % palette.length] })
+            makeBuildingMat(palette[i % palette.length], w, h)
         );
         b.position.set(Math.cos(ang) * dist, h / 2, Math.sin(ang) * dist);
         b.rotation.y = -ang;
@@ -1129,45 +1214,39 @@ function distToSegment(px, pz, x1, z1, x2, z2) {
 }
 
 function buildWorldNature() {
-    const trunkGeo = new THREE.CylinderGeometry(0.45, 0.7, 4, 5);
-    const trunkMat = new THREE.MeshLambertMaterial({ color: 0x4a3525 });
-    const pineGeo = new THREE.ConeGeometry(3.2, 9, 6);
-    const pineMat = new THREE.MeshLambertMaterial({ color: 0x1b4332 });
-
-    let placed = 0;
-    let attempts = 0;
-    while (placed < 1150 && attempts < 4500) {
+    const N = 4200;
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4a3525, roughness: 1 });
+    const pineMat = new THREE.MeshStandardMaterial({ color: 0x1f5c3f, roughness: 0.9, flatShading: true });
+    const birchMat = new THREE.MeshStandardMaterial({ color: 0x6faa3a, roughness: 0.9, flatShading: true });
+    const bushMat = new THREE.MeshStandardMaterial({ color: 0x2f7d32, roughness: 1, flatShading: true });
+    const trunkIM = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.4, 0.7, 4, 6), trunkMat, N);
+    const pineIM = [0, 1, 2].map(k => new THREE.InstancedMesh(new THREE.ConeGeometry(3.4 - k * 0.9, 5, 7), pineMat, N));
+    const birchIM = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(3.1, 0), birchMat, N);
+    const bushIM = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.4, 0), bushMat, N * 2);
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), sc = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+    const put = (im, idx, x, y, z, s, ry) => { q.setFromAxisAngle(up, ry); p.set(x, y * s, z); sc.set(s, s * (0.9 + Math.random() * 0.3), s); m.compose(p, q, sc); im.setMatrixAt(idx, m); };
+    let nT = 0, nP = 0, nB = 0, nBu = 0, attempts = 0;
+    while (nT < N && attempts < 16000) {
         attempts++;
-        const tx = (Math.random() - 0.5) * 7600;
-        const tz = (Math.random() - 0.5) * 7600;
-
-        // Neaug jūrā
-        if (tx < -1400 && tz < -800) continue;
-
+        const tx = (Math.random() - 0.5) * 7600, tz = (Math.random() - 0.5) * 7600;
+        if (inSea(tx, tz)) continue;
         let blocked = false;
-        for (const c of CITIES) {
-            if (Math.hypot(tx - c.x, tz - c.z) < 62) { blocked = true; break; }
-        }
+        for (const c of CITIES) { if (Math.hypot(tx - c.x, tz - c.z) < 62) { blocked = true; break; } }
         if (blocked) continue;
-
-        for (const [id1, id2] of ROADS) {
-            const c1 = cityMap[id1], c2 = cityMap[id2];
-            if (distToSegment(tx, tz, c1.x, c1.z, c2.x, c2.z) < 20) { blocked = true; break; }
-        }
+        for (const [id1, id2] of ROADS) { const c1 = cityMap[id1], c2 = cityMap[id2]; if (distToSegment(tx, tz, c1.x, c1.z, c2.x, c2.z) < 16) { blocked = true; break; } }
         if (blocked) continue;
-
-        const tree = new THREE.Group();
-        const tMesh = new THREE.Mesh(trunkGeo, trunkMat);
-        tMesh.position.y = 2;
-        const lMesh = new THREE.Mesh(pineGeo, pineMat);
-        lMesh.position.y = 7.5;
-        tree.add(tMesh, lMesh);
-        const s = 0.85 + Math.random() * 0.9;
-        tree.scale.set(s, s, s);
-        tree.position.set(tx, 0, tz);
-        scene.add(tree);
-        placed++;
+        const s = 0.8 + Math.random() * 1.0, ry = Math.random() * 6.28;
+        if (Math.random() < 0.7) {
+            put(trunkIM, nT++, tx, 2, tz, s, ry);
+            [0, 1, 2].forEach(k => put(pineIM[k], nP, tx, 6 + k * 3.2, tz, s, ry));
+            nP++;
+        } else {
+            put(trunkIM, nT++, tx, 2, tz, s, ry);
+            put(birchIM, nB++, tx, 6.6, tz, s, ry);
+        }
+        if (Math.random() < 0.5) put(bushIM, nBu++, tx + 3 + Math.random() * 4, 0.9, tz + Math.random() * 6, 0.7 + Math.random() * 0.8, ry);
     }
+    [[trunkIM, nT], [birchIM, nB], [bushIM, nBu], ...pineIM.map(x => [x, nP])].forEach(([im, n]) => { im.count = n; im.castShadow = true; im.receiveShadow = true; im.instanceMatrix.needsUpdate = true; scene.add(im); });
 }
 buildWorldNature();
 
@@ -1445,6 +1524,9 @@ function applyWeather(idx) {
     currentWeatherIdx = idx % WEATHER_MODES.length;
     const w = WEATHER_MODES[currentWeatherIdx];
     scene.background.setHex(w.sky);
+    window._lockSky = w.id !== 'clear';
+    { const hor = new THREE.Color(w.sky), top = hor.clone().multiplyScalar(w.id === 'night' ? 0.6 : 0.55).lerp(new THREE.Color(w.id === 'clear' ? 0x1d4ed8 : 0x000000), w.id === 'clear' ? 0.45 : 0);
+      setSky(hor, top, w.id === 'night' ? 0.9 : 0); }
     scene.fog.color.setHex(w.sky);
     scene.fog.density = w.fog;
     rainPoints.visible = w.rain;
@@ -2333,6 +2415,13 @@ function updateCamera() {
         camera.lookAt(px, 0, pz - 6);
     }
 
+    const sp = Math.abs(playerState.speed);
+    window._spMax = Math.max(window._spMax || 1, sp);
+    const sn = Math.min(1, sp / window._spMax);
+    camera.fov += ((62 + sn * 16) - camera.fov) * 0.08;
+    camera.updateProjectionMatrix();
+    { const fx = document.getElementById('speedfx'); if (fx) fx.style.opacity = Math.max(0, sn - 0.6) * 1.8; }
+    if (sn > 0.5) { const k = (sn - 0.5) * 0.12; camera.position.x += (Math.random() - 0.5) * k; camera.position.y += (Math.random() - 0.5) * k; }
     sunLight.position.set(px + 120, 220, pz + 100);
     sunLight.target.position.set(px, 0, pz);
     sunLight.target.updateMatrixWorld();
@@ -2612,12 +2701,29 @@ window.addEventListener("resize", () => {
 let lastTime = performance.now();
 function gameLoop(now) {
     requestAnimationFrame(gameLoop);
-    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    const dt = window._paused ? 0 : Math.min(0.05, (now - lastTime) / 1000);
+    perfTick(now); updateExhaust(dt);
     lastTime = now;
 
     const pulse = 1 + Math.sin(now * 0.004) * 0.08;
     Object.values(cityRings).forEach(r => r.scale.set(pulse, pulse, 1));
 
+    skyDome.position.copy(camera.position);
+    clouds.forEach(c => { c.position.x += dt * 3; if (c.position.x > 1300 + camera.position.x) c.position.x -= 2600; c.material.opacity = currentWeatherIdx === 3 ? 0.95 : 0.8; });
+    seaMat.map.offset.x += dt * 0.0006; seaMat.map.offset.y += dt * 0.0004;
+    if (!window._lockSky) {
+        const t = gameMinutes / 1440, sa = (t - 0.25) * Math.PI * 2, el = Math.sin(sa);
+        const day = Math.max(0, Math.min(1, el * 2.2 + 0.25)), dusk = Math.max(0, 1 - Math.abs(el) * 3.2);
+        const hor = new THREE.Color(0x060b19).lerp(new THREE.Color(0x7dd3fc), day).lerp(new THREE.Color(0xf97316), dusk * 0.8);
+        const top = new THREE.Color(0x02040c).lerp(new THREE.Color(0x1d4ed8), day).lerp(new THREE.Color(0x6d28d9), dusk * 0.35);
+        setSky(hor, top, 1 - day); window._nightF = 1 - day;
+        scene.background.copy(hor); scene.fog.color.copy(hor);
+        skyUniforms.uSunDir.value.set(Math.cos(sa), el, 0.35).normalize();
+        hemiLight.intensity = 0.28 + day * 0.58; sunLight.intensity = 0.12 + day * 0.98;
+        sunLight.color.setHex(0xffffff).lerp(new THREE.Color(0xfdba74), dusk);
+    }
+    else window._nightF = currentWeatherIdx === 2 ? 1 : (currentWeatherIdx === 1 ? 0.35 : (currentWeatherIdx === 3 ? 0.25 : 0));
+    { const nf = window._nightF * 1.3; cityBldMats.forEach(m => m.emissiveIntensity = nf); }
     updatePhysics(dt);
     updateAITraffic(dt);
     updateCamera();
@@ -2625,6 +2731,167 @@ function gameLoop(now) {
     if (playerState.started) updateHUD();
 
     renderer.render(scene, camera);
+}
+
+
+// ===== PROFESIONĀLIE SISTĒMU MODUĻI: veiktspēja, pauzes izvēlne, izplūdes dūmi, ātruma efekts =====
+const Q = { auto: true, level: 2, presets: [
+    { n: 'Zema', pr: 0.75, shadow: false, map: 1024 }, { n: 'Vidēja', pr: 1, shadow: true, map: 1024 },
+    { n: 'Augsta', pr: Math.min(devicePixelRatio, 1.5), shadow: true, map: 2048 }, { n: 'Ultra', pr: Math.min(devicePixelRatio, 2), shadow: true, map: 4096 } ] };
+function applyQuality(l) {
+    Q.level = l; const p = Q.presets[l];
+    renderer.setPixelRatio(p.pr); renderer.setSize(innerWidth, innerHeight);
+    renderer.shadowMap.enabled = p.shadow; sunLight.castShadow = p.shadow;
+    if (sunLight.shadow.mapSize.width !== p.map) { sunLight.shadow.mapSize.set(p.map, p.map); if (sunLight.shadow.map) { sunLight.shadow.map.dispose(); sunLight.shadow.map = null; } }
+    scene.traverse(o => { if (o.material) { const a = Array.isArray(o.material) ? o.material : [o.material]; a.forEach(m => m.needsUpdate = true); } });
+}
+const fpsEl = document.createElement('div');
+fpsEl.className = 'fixed left-2 bottom-2 z-20 text-[10px] font-mono-num text-slate-300 bg-slate-950/60 px-2 py-0.5 rounded pointer-events-none';
+document.body.appendChild(fpsEl);
+let _fN = 0, _fT = performance.now(), _lowS = 0, _hiS = 0;
+function perfTick(now) {
+    _fN++;
+    if (now - _fT < 1000) return;
+    const fps = Math.round(_fN * 1000 / (now - _fT)); _fN = 0; _fT = now;
+    fpsEl.textContent = fps + ' FPS • ' + Q.presets[Q.level].n + (Q.auto ? ' (auto)' : '');
+    if (!Q.auto) return;
+    _lowS = fps < 30 ? _lowS + 1 : 0; _hiS = fps > 57 ? _hiS + 1 : 0;
+    if (_lowS >= 3 && Q.level > 0) { applyQuality(Q.level - 1); _lowS = 0; }
+    else if (_hiS >= 10 && Q.level < 3) { applyQuality(Q.level + 1); _hiS = 0; }
+}
+applyQuality(2);
+
+// Ātruma līniju efekts
+const speedFx = document.createElement('div');
+speedFx.id = 'speedfx';
+speedFx.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:9;opacity:0;background:repeating-conic-gradient(from 0deg,rgba(255,255,255,.13) 0 .6deg,transparent .6deg 7deg);-webkit-mask-image:radial-gradient(circle,transparent 52%,#000 100%);mask-image:radial-gradient(circle,transparent 52%,#000 100%)';
+document.body.appendChild(speedFx);
+
+// Izplūdes dūmi
+const EXN = 90, exGeo = new THREE.BufferGeometry();
+const exPos = new Float32Array(EXN * 3).fill(-9999), exVel = new Float32Array(EXN * 3), exLife = new Float32Array(EXN);
+exGeo.setAttribute('position', new THREE.BufferAttribute(exPos, 3));
+const exPts = new THREE.Points(exGeo, new THREE.PointsMaterial({ map: cloudTex, color: 0x9ca3af, size: 3.2, transparent: true, opacity: 0.28, depthWrite: false, sizeAttenuation: true }));
+exPts.frustumCulled = false; scene.add(exPts);
+let _exI = 0, _exAcc = 0;
+function updateExhaust(dt) {
+    if (!playerState.started || dt === 0) return;
+    const a = playerState.angle, sn = Math.min(1, Math.abs(playerState.speed) / (window._spMax || 1));
+    _exAcc += dt * (8 + sn * 22);
+    while (_exAcc > 1) {
+        _exAcc--; const i = _exI++ % EXN;
+        exPos[i * 3] = playerState.x + Math.sin(a) * 1.2 + Math.cos(a) * 1.35;
+        exPos[i * 3 + 1] = 4.3;
+        exPos[i * 3 + 2] = playerState.z + Math.cos(a) * 1.2 - Math.sin(a) * 1.35;
+        exVel[i * 3] = (Math.random() - 0.5) * 0.6; exVel[i * 3 + 1] = 1.6 + Math.random(); exVel[i * 3 + 2] = (Math.random() - 0.5) * 0.6;
+        exLife[i] = 1.6;
+    }
+    for (let i = 0; i < EXN; i++) {
+        if (exLife[i] <= 0) { exPos[i * 3 + 1] = -9999; continue; }
+        exLife[i] -= dt;
+        exPos[i * 3] += exVel[i * 3] * dt; exPos[i * 3 + 1] += exVel[i * 3 + 1] * dt; exPos[i * 3 + 2] += exVel[i * 3 + 2] * dt;
+    }
+    exGeo.attributes.position.needsUpdate = true;
+}
+
+// Pauzes izvēlne (Esc)
+const pauseEl = document.createElement('div');
+pauseEl.className = 'hidden fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4';
+pauseEl.innerHTML = `<div class="glass-panel rounded-3xl p-6 w-full max-w-sm border border-sky-500/30">
+<div class="text-2xl font-black mb-1">⏸ Pauze</div><div class="text-xs text-slate-400 mb-4">Spēle ir apturēta (tiešsaistē citi spēlētāji turpina braukt)</div>
+<div class="text-[11px] font-bold uppercase tracking-wider text-sky-400 mb-1">Grafikas kvalitāte</div>
+<div id="q-btns" class="grid grid-cols-5 gap-1.5 mb-4"></div>
+<label class="flex items-center gap-2 text-sm mb-5"><input id="mute-chk" type="checkbox"> Izslēgt skaņu</label>
+<button id="resume-btn" class="btn-glow w-full py-3 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-black">Turpināt (Esc)</button></div>`;
+document.body.appendChild(pauseEl);
+const qb = pauseEl.querySelector('#q-btns');
+['Auto', ...Q.presets.map(p => p.n)].forEach((n, i) => {
+    const b = document.createElement('button'); b.textContent = n;
+    b.className = 'btn-glow text-[11px] font-bold py-2 rounded-lg bg-slate-800 border border-slate-600';
+    b.onclick = () => { if (i === 0) Q.auto = true; else { Q.auto = false; applyQuality(i - 1); } mark(); };
+    qb.appendChild(b);
+});
+function mark() { [...qb.children].forEach((b, i) => b.style.borderColor = (i === 0 ? Q.auto : (!Q.auto && Q.level === i - 1)) ? '#38bdf8' : ''); }
+mark();
+function setPause(p) { window._paused = p; pauseEl.classList.toggle('hidden', !p); if (p) mark(); }
+pauseEl.querySelector('#resume-btn').onclick = () => setPause(false);
+pauseEl.querySelector('#mute-chk').onchange = e => { audioMuted = e.target.checked; };
+addEventListener('keydown', e => { if (e.key === 'Escape' && playerState.started) setPause(!window._paused); });
+addEventListener('resize', () => applyQuality(Q.level));
+
+// ===== JAUNĀ KARTES SISTĒMA =====
+function _poly(ctx, P, fx, fy) { ctx.beginPath(); P.forEach(([x, z], i) => i ? ctx.lineTo(fx(x), fy(z)) : ctx.moveTo(fx(x), fy(z))); ctx.closePath(); }
+function _navTarget() { return playerState.activeJob ? (playerState.activeJob.stage === "pickup" ? playerState.activeJob.fromCity : playerState.activeJob.toCity) : playerState.customWaypoint; }
+
+function drawMinimap() {
+    const w = minimapCanvas.width, h = minimapCanvas.height, sc = 0.045, ang = playerState.angle;
+    const fx = x => (x - playerState.x) * sc, fy = z => (z - playerState.z) * sc;
+    mCtx.fillStyle = "#0e1f17"; mCtx.fillRect(0, 0, w, h);
+    mCtx.save(); mCtx.translate(w / 2, h / 2); mCtx.rotate(ang);
+    mCtx.fillStyle = "#0a3050"; mCtx.strokeStyle = "rgba(56,189,248,0.55)"; mCtx.lineWidth = 1.2;
+    SEA_POLYS.forEach(P => { _poly(mCtx, P, fx, fy); mCtx.fill(); mCtx.stroke(); });
+    mCtx.lineCap = "round";
+    [["#05080f", 5], ["#64748b", 2.6]].forEach(([col, lw]) => { mCtx.strokeStyle = col; mCtx.lineWidth = lw;
+        ROADS.forEach(([a, b]) => { const c1 = cityMap[a], c2 = cityMap[b]; mCtx.beginPath(); mCtx.moveTo(fx(c1.x), fy(c1.z)); mCtx.lineTo(fx(c2.x), fy(c2.z)); mCtx.stroke(); }); });
+    const nt = _navTarget();
+    if (nt) { mCtx.strokeStyle = "#facc15"; mCtx.lineWidth = 2.5; mCtx.setLineDash([5, 4]); mCtx.beginPath(); mCtx.moveTo(0, 0); mCtx.lineTo(fx(nt.x), fy(nt.z)); mCtx.stroke(); mCtx.setLineDash([]); }
+    GAS_STATIONS.forEach(gs => { mCtx.fillStyle = "#10b981"; mCtx.fillRect(fx(gs.x) - 2.5, fy(gs.z) - 2.5, 5, 5); });
+    mCtx.font = "bold 9px Inter, sans-serif"; mCtx.textAlign = "center";
+    CITIES.forEach(c => {
+        const cx = fx(c.x), cy = fy(c.z);
+        mCtx.fillStyle = c.color; mCtx.strokeStyle = "#020617"; mCtx.lineWidth = 2;
+        mCtx.beginPath(); mCtx.arc(cx, cy, 4.5, 0, 6.283); mCtx.stroke(); mCtx.fill();
+        if (Math.abs(cx) < w / 2 + 20 && Math.abs(cy) < h / 2 + 20) {
+            mCtx.save(); mCtx.translate(cx, cy); mCtx.rotate(-ang); mCtx.lineWidth = 3; mCtx.strokeStyle = "#020617"; mCtx.strokeText(c.name, 0, -8); mCtx.fillStyle = "#f1f5f9"; mCtx.fillText(c.name, 0, -8); mCtx.restore();
+        }
+    });
+    Object.values(remotePlayers).forEach(rp => { mCtx.fillStyle = "#38bdf8"; mCtx.strokeStyle = "#020617"; mCtx.lineWidth = 1.5; mCtx.beginPath(); mCtx.arc(fx(rp.tx), fy(rp.tz), 3.8, 0, 6.283); mCtx.stroke(); mCtx.fill(); });
+    mCtx.restore();
+    mCtx.strokeStyle = "rgba(148,163,184,0.18)"; mCtx.lineWidth = 1;
+    [w * 0.18, w * 0.34].forEach(r => { mCtx.beginPath(); mCtx.arc(w / 2, h / 2, r, 0, 6.283); mCtx.stroke(); });
+    mCtx.fillStyle = "#f8fafc"; mCtx.strokeStyle = "#0f172a"; mCtx.lineWidth = 1.5;
+    mCtx.beginPath(); mCtx.moveTo(w / 2, h / 2 - 7); mCtx.lineTo(w / 2 + 5, h / 2 + 6); mCtx.lineTo(w / 2, h / 2 + 3); mCtx.lineTo(w / 2 - 5, h / 2 + 6); mCtx.closePath(); mCtx.stroke(); mCtx.fill();
+    mCtx.fillStyle = "#ef4444"; mCtx.font = "bold 10px Inter, sans-serif"; mCtx.textAlign = "center";
+    mCtx.save(); mCtx.translate(w / 2, h / 2); mCtx.rotate(ang); mCtx.translate(0, -(h / 2 - 11)); mCtx.rotate(-ang); mCtx.fillText("Z", 0, 3); mCtx.restore();
+}
+
+function drawFullWorldMap() {
+    const rect = fullmapCanvas.getBoundingClientRect();
+    fullmapCanvas.width = rect.width || 800; fullmapCanvas.height = rect.height || 550;
+    const w = fullmapCanvas.width, h = fullmapCanvas.height;
+    const mapX = wx => ((wx + WORLD_HALF) / (WORLD_HALF * 2)) * (w - 80) + 40;
+    const mapY = wz => ((wz + WORLD_HALF) / (WORLD_HALF * 2)) * (h - 70) + 35;
+    const g = fCtx.createLinearGradient(0, 0, w, h); g.addColorStop(0, "#143324"); g.addColorStop(1, "#0f2a1f");
+    fCtx.fillStyle = g; fCtx.fillRect(0, 0, w, h);
+    fCtx.strokeStyle = "rgba(148,163,184,0.07)"; fCtx.lineWidth = 1;
+    for (let v = -4000; v <= 4000; v += 1000) { fCtx.beginPath(); fCtx.moveTo(mapX(v), 0); fCtx.lineTo(mapX(v), h); fCtx.moveTo(0, mapY(v)); fCtx.lineTo(w, mapY(v)); fCtx.stroke(); }
+    fCtx.fillStyle = "#0b3b62"; fCtx.strokeStyle = "rgba(125,211,252,0.6)"; fCtx.lineWidth = 1.6;
+    SEA_POLYS.forEach(P => { _poly(fCtx, P, mapX, mapY); fCtx.fill(); fCtx.stroke(); });
+    fCtx.fillStyle = "rgba(186,230,253,0.35)"; fCtx.font = "italic 12px Inter, sans-serif";
+    fCtx.fillText("Baltijas jūra", mapX(-1000), mapY(-1000)); fCtx.fillText("Ziemeļjūra", mapX(-3500), mapY(-2000));
+    fCtx.lineCap = "round";
+    [["#05080f", 7], ["#64748b", 3.6], ["#94a3b8", 1]].forEach(([col, lw]) => { fCtx.strokeStyle = col; fCtx.lineWidth = lw;
+        ROADS.forEach(([a, b]) => { const c1 = cityMap[a], c2 = cityMap[b]; fCtx.beginPath(); fCtx.moveTo(mapX(c1.x), mapY(c1.z)); fCtx.lineTo(mapX(c2.x), mapY(c2.z)); fCtx.stroke(); }); });
+    const nt = _navTarget();
+    if (nt) { fCtx.strokeStyle = "#facc15"; fCtx.shadowColor = "#facc15"; fCtx.shadowBlur = 8; fCtx.lineWidth = 3; fCtx.setLineDash([7, 5]); fCtx.beginPath(); fCtx.moveTo(mapX(playerState.x), mapY(playerState.z)); fCtx.lineTo(mapX(nt.x), mapY(nt.z)); fCtx.stroke(); fCtx.setLineDash([]); fCtx.shadowBlur = 0; }
+    GAS_STATIONS.forEach(gs => { fCtx.fillStyle = "#10b981"; fCtx.fillRect(mapX(gs.x) - 3, mapY(gs.z) - 3, 6, 6); });
+    fCtx.textAlign = "left";
+    CITIES.forEach(c => {
+        const cx = mapX(c.x), cy = mapY(c.z);
+        fCtx.fillStyle = c.color; fCtx.strokeStyle = "#020617"; fCtx.lineWidth = 2.5;
+        fCtx.beginPath(); fCtx.arc(cx, cy, 6.5, 0, 6.283); fCtx.stroke(); fCtx.fill();
+        fCtx.font = "bold 11px Inter, sans-serif"; fCtx.lineWidth = 3.5; fCtx.strokeStyle = "#020617"; fCtx.strokeText(c.name, cx + 10, cy + 1); fCtx.fillStyle = "#f8fafc"; fCtx.fillText(c.name, cx + 10, cy + 1);
+        fCtx.font = "8px Inter, sans-serif"; fCtx.fillStyle = "rgba(203,213,225,0.7)"; fCtx.fillText(c.country, cx + 10, cy + 11);
+    });
+    Object.values(remotePlayers).forEach(rp => { fCtx.fillStyle = "#38bdf8"; fCtx.strokeStyle = "#020617"; fCtx.lineWidth = 2; fCtx.beginPath(); fCtx.arc(mapX(rp.tx), mapY(rp.tz), 5, 0, 6.283); fCtx.stroke(); fCtx.fill(); });
+    const px = mapX(playerState.x), py = mapY(playerState.z);
+    fCtx.save(); fCtx.translate(px, py); fCtx.rotate(playerState.angle + Math.PI);
+    fCtx.fillStyle = "#fff"; fCtx.strokeStyle = "#0f172a"; fCtx.lineWidth = 2; fCtx.beginPath(); fCtx.moveTo(0, 9); fCtx.lineTo(6.5, -7); fCtx.lineTo(0, -3); fCtx.lineTo(-6.5, -7); fCtx.closePath(); fCtx.stroke(); fCtx.fill(); fCtx.restore();
+    fCtx.fillStyle = "#facc15"; fCtx.font = "bold 11px Inter, sans-serif"; fCtx.fillText("TU", px + 9, py - 9);
+    const sbw = 1000 / (WORLD_HALF * 2) * (w - 80);
+    fCtx.strokeStyle = "#e2e8f0"; fCtx.lineWidth = 2; fCtx.beginPath(); fCtx.moveTo(46, h - 14); fCtx.lineTo(46 + sbw, h - 14); fCtx.stroke();
+    fCtx.fillStyle = "#e2e8f0"; fCtx.font = "9px Inter, sans-serif"; fCtx.fillText("1000 m", 46, h - 20);
+    fCtx.font = "bold 13px Inter, sans-serif"; fCtx.fillStyle = "#ef4444"; fCtx.fillText("▲ Z", w - 44, 26);
 }
 
 window.onload = () => {
