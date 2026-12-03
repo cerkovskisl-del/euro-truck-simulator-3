@@ -2,2901 +2,549 @@
 <html lang="lv">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Euro Truck Simulator 3: Ultimate Europe Multiplayer (LV)</title>
-    <script src="https://cdn.tailwindcss.com"></script>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Euro Truck Simulator 3 - Web Edition</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { overflow: hidden; background: #0b0e14; color: #fff; }
+        #game-canvas { width: 100vw; height: 100vh; display: block; }
+        
+        /* HUD un mērinstrumentu panelis */
+        #hud { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
+        .panel {
+            position: absolute;
+            background: rgba(15, 20, 30, 0.85);
+            border: 1px solid rgba(255, 165, 0, 0.4);
+            border-radius: 8px;
+            padding: 15px;
+            backdrop-filter: blur(5px);
+            pointer-events: auto;
+        }
+        #top-bar { top: 15px; left: 15px; right: 15px; display: flex; justify-content: space-between; align-items: center; }
+        .stat-box { display: flex; gap: 20px; font-size: 16px; font-weight: bold; }
+        .stat-val { color: #ffa500; }
+
+        #dashboard { bottom: 20px; right: 20px; width: 320px; }
+        .gauge-row { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 15px; }
+        .bar-container { width: 100%; height: 8px; background: #222; border-radius: 4px; overflow: hidden; margin-bottom: 12px; }
+        .bar-fill { height: 100%; background: #ffa500; transition: width 0.1s; }
+
+        #online-players { top: 80px; left: 15px; width: 240px; max-height: 250px; overflow-y: auto; }
+        #online-players h3 { font-size: 14px; color: #ffa500; margin-bottom: 8px; border-bottom: 1px solid #333; padding-bottom: 4px; }
+        .player-item { font-size: 13px; margin-bottom: 4px; display: flex; justify-content: space-between; }
+
+        #job-panel { bottom: 20px; left: 20px; width: 340px; }
+        button {
+            background: #ffa500; color: #000; border: none; padding: 8px 14px;
+            font-weight: bold; border-radius: 4px; cursor: pointer; margin-top: 8px; width: 100%;
+        }
+        button:hover { background: #ffb732; }
+        button:disabled { background: #555; color: #888; cursor: not-allowed; }
+
+        #login-modal {
+            position: fixed; inset: 0; background: rgba(0,0,0,0.9);
+            display: flex; align-items: center; justify-content: center; z-index: 100;
+        }
+        .modal-box { background: #161b26; padding: 30px; border-radius: 10px; border: 1px solid #ffa500; width: 350px; text-align: center; }
+        input { width: 100%; padding: 10px; margin: 15px 0; border-radius: 4px; border: 1px solid #444; background: #0b0e14; color: #fff; }
+    </style>
     <!-- Three.js 3D dzinējs -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-    <!-- Firebase SDK (Compat v10) -->
-    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@600;800&display=swap" rel="stylesheet">
-    <style>
-        * {
-            box-sizing: border-box;
-            user-select: none;
-            -webkit-user-select: none;
-        }
-        body, html {
-            margin: 0;
-            padding: 0;
-            width: 100%;
-            height: 100%;
-            overflow: hidden;
-            font-family: 'Inter', sans-serif;
-            background-color: #090d16;
-            color: #f8fafc;
-        }
-        .font-mono-num {
-            font-family: 'JetBrains Mono', monospace;
-        }
-        #game-container {
-            position: relative;
-            width: 100vw;
-            height: 100vh;
-        }
-        canvas#three-canvas {
-            display: block;
-            width: 100%;
-            height: 100%;
-        }
-        canvas#three-canvas { filter: contrast(1.07) saturate(1.14) brightness(1.02); }
-        ::-webkit-scrollbar {
-            width: 5px;
-            height: 5px;
-        }
-        ::-webkit-scrollbar-track {
-            background: rgba(15, 23, 42, 0.5);
-            border-radius: 6px;
-        }
-        ::-webkit-scrollbar-thumb {
-            background: rgba(56, 189, 248, 0.5);
-            border-radius: 6px;
-        }
-        .glass-panel {
-            background: rgba(11, 17, 30, 0.85);
-            backdrop-filter: blur(14px);
-            -webkit-backdrop-filter: blur(14px);
-            border: 1px solid rgba(148, 163, 184, 0.18);
-            box-shadow: 0 12px 32px -4px rgba(0, 0, 0, 0.65);
-        }
-        .btn-glow {
-            transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1);
-        }
-        .btn-glow:hover:not(:disabled) {
-            transform: translateY(-1px);
-            box-shadow: 0 0 18px rgba(56, 189, 248, 0.4);
-        }
-        .btn-glow:active:not(:disabled) {
-            transform: translateY(1px);
-        }
-        /* Spēlētāju vārdu birkas virs fūrēm */
-        .nametag {
-            position: absolute;
-            transform: translate(-50%, -100%);
-            background: rgba(9, 13, 22, 0.88);
-            border: 1px solid rgba(56, 189, 248, 0.6);
-            color: #f8fafc;
-            padding: 3px 10px;
-            border-radius: 9999px;
-            font-size: 11px;
-            font-weight: 700;
-            pointer-events: none;
-            white-space: nowrap;
-            text-shadow: 0 1px 2px rgba(0,0,0,0.9);
-            transition: opacity 0.15s;
-            z-index: 6;
-            display: flex;
-            align-items: center;
-            gap: 5px;
-        }
-        .nametag.honking {
-            border-color: #facc15;
-            background: rgba(161, 98, 7, 0.94);
-            box-shadow: 0 0 16px #facc15;
-            transform: translate(-50%, -105%) scale(1.08);
-        }
-        /* Miegainības / Noguruma ekrāna aptumšojums */
-        #fatigue-overlay {
-            pointer-events: none;
-            background: radial-gradient(circle, transparent 45%, rgba(0,0,0,0.92) 100%);
-            opacity: 0;
-            transition: opacity 0.8s ease;
-        }
-        /* Pilsētas iebraukšanas baneris */
-        @keyframes bannerSlide {
-            0% { opacity: 0; transform: translate(-50%, -24px) scale(0.95); }
-            15% { opacity: 1; transform: translate(-50%, 0) scale(1); }
-            85% { opacity: 1; transform: translate(-50%, 0) scale(1); }
-            100% { opacity: 0; transform: translate(-50%, -16px) scale(0.98); }
-        }
-        .city-banner-anim {
-            animation: bannerSlide 4.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-        }
-    </style>
 </head>
 <body>
 
-<div id="game-container">
-    <!-- 3D Audekls -->
-    <canvas id="three-canvas"></canvas>
-
-    <!-- Noguruma vizuālais efekts -->
-    <div id="fatigue-overlay" class="fixed inset-0 z-10"></div>
-
-    <!-- Citu spēlētāju vārdu slānis -->
-    <div id="nametags-layer" class="absolute inset-0 pointer-events-none overflow-hidden"></div>
-
-    <!-- PILSĒTAS / VALSTS IEBRAUKŠANAS BANERIS -->
-    <div id="city-entry-banner" class="hidden fixed top-24 left-1/2 -translate-x-1/2 z-30 pointer-events-none">
-        <div class="glass-panel px-7 py-3 rounded-2xl border-t-2 border-sky-400 text-center shadow-2xl">
-            <div id="banner-country" class="text-[10px] font-black uppercase tracking-[0.25em] text-sky-400">LATVIJA</div>
-            <div id="banner-city" class="text-2xl sm:text-3xl font-black tracking-tight text-white">RĪGA</div>
-            <div id="banner-desc" class="text-xs text-slate-300 mt-0.5">Centrālais loģistikas un ostas mezgls</div>
-        </div>
-    </div>
-
-    <!-- SĀKUMA PROFILA UN VILCĒJA IZVĒLES LOGS -->
-    <div id="login-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/92 backdrop-blur-md p-3 sm:p-5 overflow-y-auto">
-        <div class="glass-panel max-w-2xl w-full rounded-3xl p-5 sm:p-8 border border-sky-500/30 my-auto">
-            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-                <span class="px-3 py-1 text-[11px] font-black uppercase tracking-wider bg-sky-500/20 text-sky-400 rounded-full border border-sky-500/30">
-                    🇪🇺 8000x8000 Eiropas Karte • 18 Pilsētas • Tiešsaiste
-                </span>
-                <span id="db-status-badge" class="flex items-center gap-1.5 text-xs text-amber-400 font-bold">
-                    <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span> Savienojas ar serveri...
-                </span>
-            </div>
-
-            <h1 class="text-2xl sm:text-4xl font-black tracking-tight text-white mb-1">
-                EURO TRUCK <span class="text-transparent bg-clip-text bg-gradient-to-r from-sky-400 to-emerald-400">SIMULATOR 3</span>
-            </h1>
-            <p class="text-slate-400 text-xs sm:text-sm mb-5">
-                Ultimate Europe Multiplayer — reālistiska kabīne, puspiekabes fizika, AI satiksme un kopīgi braucieni ar draugiem.
-            </p>
-
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-5">
-                <!-- Kreisā kolonna: Šoferis un Krāsa -->
-                <div class="space-y-4">
-                    <div>
-                        <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-300 mb-1.5">Šofera Segvārds (Callsign)</label>
-                        <input type="text" id="driver-name-input" maxlength="16" placeholder="Piem., Jānis_LV"
-                            class="w-full px-4 py-2.5 rounded-xl bg-slate-900/90 border border-slate-700 text-white font-bold focus:outline-none focus:border-sky-400 transition">
-                    </div>
-
-                    <div>
-                        <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-300 mb-1.5">Vilcēja Krāsojums</label>
-                        <div class="flex flex-wrap items-center gap-2.5" id="color-picker">
-                            <button type="button" data-color="#ef4444" class="color-btn w-8 h-8 rounded-full bg-red-500 ring-2 ring-white ring-offset-2 ring-offset-slate-900"></button>
-                            <button type="button" data-color="#0ea5e9" class="color-btn w-8 h-8 rounded-full bg-sky-500"></button>
-                            <button type="button" data-color="#10b981" class="color-btn w-8 h-8 rounded-full bg-emerald-500"></button>
-                            <button type="button" data-color="#f59e0b" class="color-btn w-8 h-8 rounded-full bg-amber-500"></button>
-                            <button type="button" data-color="#8b5cf6" class="color-btn w-8 h-8 rounded-full bg-violet-500"></button>
-                            <button type="button" data-color="#f8fafc" class="color-btn w-8 h-8 rounded-full bg-slate-100"></button>
-                            <button type="button" data-color="#1e293b" class="color-btn w-8 h-8 rounded-full bg-slate-800 border border-slate-600"></button>
-                            <button type="button" data-color="#ec4899" class="color-btn w-8 h-8 rounded-full bg-pink-500"></button>
-                        </div>
-                    </div>
-
-                    <div class="p-3 rounded-xl bg-slate-900/70 border border-slate-800 text-[11px] text-slate-300 space-y-1">
-                        <div class="font-bold text-sky-400">⌨️ Ātrā vadība:</div>
-                        <div><span class="text-white font-bold">WASD / Bultas</span> — Braukt • <span class="text-white font-bold">Space</span> — Pneimo bremze</div>
-                        <div><span class="text-white font-bold">C</span> — Kamera (Kabīne/Ārējā) • <span class="text-white font-bold">M</span> — Eiropas Karte</div>
-                        <div><span class="text-white font-bold">Q / E / Z</span> — Pagriezieni / Avārijas • <span class="text-white font-bold">L / K / B</span> — Gaismas / Bākugunis</div>
-                        <div><span class="text-white font-bold">T</span> — Piekabināt/Atkabināt piekabi • <span class="text-white font-bold">H</span> — Taure</div>
-                    </div>
-                </div>
-
-                <!-- Labā kolonna: Vilcēja modeļa izvēle -->
-                <div>
-                    <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-300 mb-1.5">Izvēlies Vilcēju</label>
-                    <div class="grid grid-cols-1 gap-2" id="truck-model-selector">
-                        <button type="button" data-model="scania" class="model-btn active p-3 rounded-xl bg-sky-500/20 border-2 border-sky-400 text-left transition flex items-center justify-between">
-                            <div>
-                                <div class="text-sm font-black text-white">Scania R500 V8</div>
-                                <div class="text-[11px] text-sky-300">Leģendārs V8 dzinējs • Sabalansēts smagsvars</div>
-                            </div>
-                            <span class="text-xs font-mono-num font-bold bg-slate-950/60 px-2 py-1 rounded text-sky-300">500 ZS</span>
-                        </button>
-                        <button type="button" data-model="volvo" class="model-btn p-3 rounded-xl bg-slate-900/80 border border-slate-700 text-left hover:border-slate-500 transition flex items-center justify-between">
-                            <div>
-                                <div class="text-sm font-black text-white">Volvo FH16 750</div>
-                                <div class="text-[11px] text-slate-400">Milzīgs griezes moments Alpu kalniem</div>
-                            </div>
-                            <span class="text-xs font-mono-num font-bold bg-slate-950/60 px-2 py-1 rounded text-amber-300">750 ZS</span>
-                        </button>
-                        <button type="button" data-model="mercedes" class="model-btn p-3 rounded-xl bg-slate-900/80 border border-slate-700 text-left hover:border-slate-500 transition flex items-center justify-between">
-                            <div>
-                                <div class="text-sm font-black text-white">Mercedes-Benz Actros MP5</div>
-                                <div class="text-[11px] text-slate-400">Augsta degvielas ekonomija & aerodinamika</div>
-                            </div>
-                            <span class="text-xs font-mono-num font-bold bg-slate-950/60 px-2 py-1 rounded text-emerald-300">530 ZS</span>
-                        </button>
-                        <button type="button" data-model="man" class="model-btn p-3 rounded-xl bg-slate-900/80 border border-slate-700 text-left hover:border-slate-500 transition flex items-center justify-between">
-                            <div>
-                                <div class="text-sm font-black text-white">MAN TGX Individual</div>
-                                <div class="text-[11px] text-slate-400">Augsts maksimālais ātrums uz autobāņiem</div>
-                            </div>
-                            <span class="text-xs font-mono-num font-bold bg-slate-950/60 px-2 py-1 rounded text-purple-300">640 ZS</span>
-                        </button>
-                    </div>
-                </div>
-            </div>
-
-            <button id="start-game-btn" class="w-full py-4 rounded-2xl bg-gradient-to-r from-sky-500 via-blue-600 to-emerald-500 hover:from-sky-400 hover:to-emerald-400 text-white font-black text-base sm:text-lg tracking-wide shadow-xl btn-glow">
-                DOTIES REISĀ 🚛💨
-            </button>
-        </div>
-    </div>
-
-    <!-- AUGŠĒJAIS HUD PANELIS -->
-    <div id="hud-top" class="hidden fixed top-3 left-3 right-3 z-20 flex flex-wrap items-start justify-between gap-2 pointer-events-none">
-        <!-- Kreisā puse: Finanses, Līmenis, Laiks/Laikapstākļi, Aktīvais Reiss -->
-        <div class="flex flex-wrap items-center gap-2 pointer-events-auto">
-            <div class="glass-panel px-3.5 py-2 rounded-2xl flex items-center gap-3">
-                <div>
-                    <div class="text-[9px] uppercase tracking-wider text-slate-400 font-bold">Konts</div>
-                    <div id="hud-money" class="text-base sm:text-lg font-mono-num font-black text-emerald-400">€ 3,500</div>
-                </div>
-                <div class="h-7 w-px bg-slate-700/80"></div>
-                <div>
-                    <div class="text-[9px] uppercase tracking-wider text-slate-400 font-bold">Līmenis</div>
-                    <div id="hud-xp" class="text-xs sm:text-sm font-bold text-sky-400">1. līm. (0 XP)</div>
-                </div>
-                <div class="h-7 w-px bg-slate-700/80"></div>
-                <div>
-                    <div id="hud-weather-icon" class="text-[9px] uppercase tracking-wider text-amber-300 font-bold">☀️ Skaidrs</div>
-                    <div id="hud-clock" class="text-xs sm:text-sm font-mono-num font-bold text-white">12:00</div>
-                </div>
-            </div>
-
-            <!-- Route Advisor / Aktīvā krava -->
-            <div id="active-cargo-card" class="glass-panel px-3.5 py-2 rounded-2xl border-l-4 border-amber-400 max-w-xs sm:max-w-md">
-                <div class="flex items-center justify-between gap-3">
-                    <span id="cargo-stage-badge" class="text-[9px] uppercase tracking-wider font-black text-amber-400">NAV AKTĪVAS KRAVAS</span>
-                    <span id="cargo-distance" class="text-xs font-mono-num font-bold text-sky-300">-- km</span>
-                </div>
-                <div id="cargo-title" class="text-xs sm:text-sm font-bold text-white truncate">
-                    Atver "Kravu biržu" (vai spied J), lai izvēlētos reisu!
-                </div>
-                <div id="cargo-health-row" class="hidden flex items-center gap-3 mt-1 text-[10px] font-bold">
-                    <span class="text-emerald-400">Krava: <span id="hud-cargo-hp">100%</span></span>
-                    <span class="text-slate-400">•</span>
-                    <span class="text-amber-300">Atalgojums: <span id="hud-cargo-pay">€0</span></span>
-                </div>
-            </div>
-        </div>
-
-        <!-- Labā puse: Izvēlnes pogas & Tiešsaiste -->
-        <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 pointer-events-auto">
-            <button id="btn-open-jobs" class="glass-panel hover:bg-slate-800 px-3 py-2 rounded-xl text-xs font-bold text-amber-400 border border-amber-400/40 flex items-center gap-1.5 btn-glow">
-                📦 <span class="hidden sm:inline">Kravu birža</span>
-            </button>
-            <button id="btn-open-map" class="glass-panel hover:bg-slate-800 px-3 py-2 rounded-xl text-xs font-bold text-emerald-400 border border-emerald-400/40 flex items-center gap-1.5 btn-glow">
-                🗺️ <span class="hidden sm:inline">Karte [M]</span>
-            </button>
-            <button id="btn-open-garage" class="glass-panel hover:bg-slate-800 px-3 py-2 rounded-xl text-xs font-bold text-sky-400 border border-sky-400/40 flex items-center gap-1.5 btn-glow">
-                🔧 <span class="hidden sm:inline">Garāža</span>
-            </button>
-            <button id="btn-cycle-weather" class="glass-panel hover:bg-slate-800 px-2.5 py-2 rounded-xl text-xs font-bold text-purple-300 border border-purple-400/30 btn-glow" title="Mainīt laikapstākļus / laiku">
-                🌦️
-            </button>
-            <button id="btn-toggle-audio" class="glass-panel hover:bg-slate-800 px-2.5 py-2 rounded-xl text-xs font-bold text-slate-200 border border-slate-600/40 btn-glow" title="Skaņa iesl./izsl.">
-                🔊
-            </button>
-            <div class="glass-panel px-3 py-2 rounded-xl flex items-center gap-1.5" title="Šoferi tiešsaistē">
-                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
-                <span id="online-count" class="text-xs font-mono-num font-black text-white">1</span>
-                <span class="hidden md:inline text-[11px] text-slate-400 font-semibold">tiešsaistē</span>
-            </div>
-        </div>
-    </div>
-
-    <!-- PAZIŅOJUMU JOSLA (Toast) -->
-    <div id="toast-container" class="fixed top-20 left-1/2 -translate-x-1/2 z-30 flex flex-col items-center gap-2 pointer-events-none w-full max-w-md px-4"></div>
-
-    <!-- KONTEKSTA DARBĪBAS POGA (DUS Uzpilde / Piekabes sakabe / Atpūta / Serviss) -->
-    <div id="context-action-bar" class="hidden fixed bottom-44 left-1/2 -translate-x-1/2 z-25 pointer-events-auto">
-        <button id="context-action-btn" class="glass-panel bg-emerald-600/90 hover:bg-emerald-500 text-white font-black px-5 py-3 rounded-2xl text-xs sm:text-sm shadow-2xl border border-emerald-300/50 animate-bounce">
-            ⛽ Uzpildīt degvielu
-        </button>
-    </div>
-
-    <!-- CB RĀCIJA / MULTIPLAYER ČATS (Apakšā pa kreisi) -->
-    <div id="chat-panel" class="hidden fixed bottom-3 left-3 z-20 w-72 sm:w-80 glass-panel rounded-2xl p-3 flex flex-col pointer-events-auto">
-        <div class="flex items-center justify-between pb-1.5 mb-1.5 border-b border-slate-700/70">
-            <span class="text-[11px] font-black uppercase tracking-wider text-sky-400">📻 CB Rācija (Ch. 19)</span>
-            <button id="toggle-chat-btn" class="text-[11px] text-slate-400 hover:text-white px-1.5 font-semibold">Slēpt</button>
-        </div>
-        <div id="chat-body">
-            <div id="chat-messages" class="h-24 overflow-y-auto space-y-1 text-[11px] mb-2 pr-1">
-                <div class="text-slate-400 italic">Kanāls 19 aktīvs. Sazinies ar citiem šoferiem!</div>
-            </div>
-            <!-- Ātrās frāzes -->
-            <div class="flex gap-1 mb-1.5 overflow-x-auto pb-1">
-                <button type="button" class="quick-chat-btn shrink-0 px-2 py-0.5 rounded bg-slate-800 hover:bg-sky-500/30 text-[10px] text-sky-300 border border-slate-700">👋 Sveiki šoferi!</button>
-                <button type="button" class="quick-chat-btn shrink-0 px-2 py-0.5 rounded bg-slate-800 hover:bg-sky-500/30 text-[10px] text-amber-300 border border-slate-700">🚛 Braucam kolonnā!</button>
-                <button type="button" class="quick-chat-btn shrink-0 px-2 py-0.5 rounded bg-slate-800 hover:bg-sky-500/30 text-[10px] text-emerald-300 border border-slate-700">👍 Paldies!</button>
-            </div>
-            <form id="chat-form" class="flex gap-1.5">
-                <input type="text" id="chat-input" maxlength="80" placeholder="Ziņa rācijā..."
-                    class="flex-1 bg-slate-900/90 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-sky-400">
-                <button type="submit" class="bg-sky-500 hover:bg-sky-400 text-slate-950 font-black px-2.5 py-1.5 rounded-lg text-xs">
-                    Sūtīt
-                </button>
-            </form>
-        </div>
-    </div>
-
-    <!-- INSTRUMENTU PANELIS UN GPS MINIKARTE (Apakšā pa labi) -->
-    <div id="hud-bottom-right" class="hidden fixed bottom-3 right-3 z-20 flex items-end gap-2.5 pointer-events-none">
-        <!-- Ātrās vadības pogas -->
-        <div class="hidden sm:flex flex-col gap-1 pointer-events-auto glass-panel p-2 rounded-2xl text-[11px] font-bold">
-            <button id="btn-camera" class="px-2.5 py-1.5 rounded-lg bg-slate-800/90 hover:bg-purple-500/30 text-purple-300 flex items-center justify-between gap-2">
-                <span>🎥 Kamera</span> <span class="text-[9px] text-slate-400">[C]</span>
-            </button>
-            <button id="btn-lights" class="px-2.5 py-1.5 rounded-lg bg-slate-800/90 hover:bg-sky-500/30 text-sky-300 flex items-center justify-between gap-2">
-                <span>💡 Gaismas</span> <span class="text-[9px] text-slate-400">[L/K]</span>
-            </button>
-            <button id="btn-beacons" class="px-2.5 py-1.5 rounded-lg bg-slate-800/90 hover:bg-amber-500/30 text-amber-300 flex items-center justify-between gap-2">
-                <span>🚨 Bākugunis</span> <span class="text-[9px] text-slate-400">[B]</span>
-            </button>
-            <button id="btn-couple" class="px-2.5 py-1.5 rounded-lg bg-slate-800/90 hover:bg-emerald-500/30 text-emerald-300 flex items-center justify-between gap-2">
-                <span>🔗 Piekabe</span> <span class="text-[9px] text-slate-400">[T]</span>
-            </button>
-            <button id="btn-horn" class="px-2.5 py-1.5 rounded-lg bg-slate-800/90 hover:bg-rose-500/30 text-rose-300 flex items-center justify-between gap-2">
-                <span>📯 Taure</span> <span class="text-[9px] text-slate-400">[H]</span>
-            </button>
-        </div>
-
-        <!-- Spidometrs, Stāvoklis & GPS -->
-        <div class="glass-panel p-3 rounded-2xl flex items-center gap-3 pointer-events-auto">
-            <div class="w-32">
-                <!-- Indikatoru lampiņas (Pagriezieni, Gaismas, Bākugunis) -->
-                <div class="flex items-center justify-between px-1 mb-1 text-xs font-black">
-                    <span id="ind-left" class="text-slate-600">◀</span>
-                    <span id="ind-lights" class="text-emerald-400 text-[10px]">💡</span>
-                    <span id="ind-beam" class="text-slate-600 text-[10px]">🔆</span>
-                    <span id="ind-beacon" class="text-slate-600 text-[10px]">🚨</span>
-                    <span id="ind-right" class="text-slate-600">▶</span>
-                </div>
-
-                <!-- Ātrums & Pārnesums -->
-                <div class="text-center bg-slate-950/60 rounded-xl py-1.5 border border-slate-800 mb-2">
-                    <div id="hud-speed" class="text-3xl font-mono-num font-black text-white leading-none">0</div>
-                    <div class="text-[10px] font-bold text-sky-400 mt-0.5">
-                        KM/H • <span id="hud-gear" class="text-amber-400 font-mono-num">N</span> • <span id="hud-rpm" class="text-slate-400 font-mono-num">650</span>
-                    </div>
-                </div>
-
-                <!-- Degviela, Bojājumi, Enerģija -->
-                <div class="space-y-1 text-[9px] font-bold">
-                    <div>
-                        <div class="flex justify-between text-slate-300"><span>⛽ Degviela</span><span id="hud-fuel-text">100%</span></div>
-                        <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
-                            <div id="hud-fuel-bar" class="h-full bg-emerald-400" style="width: 100%"></div>
-                        </div>
-                    </div>
-                    <div>
-                        <div class="flex justify-between text-slate-300"><span>🔧 Stāvoklis</span><span id="hud-hp-text">100%</span></div>
-                        <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
-                            <div id="hud-hp-bar" class="h-full bg-sky-400" style="width: 100%"></div>
-                        </div>
-                    </div>
-                    <div>
-                        <div class="flex justify-between text-slate-300"><span>☕ Enerģija</span><span id="hud-energy-text">100%</span></div>
-                        <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
-                            <div id="hud-energy-bar" class="h-full bg-amber-400" style="width: 100%"></div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- GPS Minikarte -->
-            <div id="minimap-wrapper" class="relative w-32 h-32 sm:w-36 sm:h-36 rounded-xl overflow-hidden border-2 border-slate-700 bg-slate-950 cursor-pointer" title="Spied, lai atvērtu lielo Eiropas karti [M]">
-                <canvas id="minimap-canvas" width="160" height="160" class="w-full h-full"></canvas>
-                <div id="minimap-city-label" class="absolute top-1 left-1.5 text-[9px] font-bold text-sky-300 bg-slate-950/80 px-1.5 py-0.5 rounded">
-                    Rīga
-                </div>
-                <div class="absolute bottom-1 right-1.5 text-[8px] font-bold text-slate-400 bg-slate-950/80 px-1 rounded">
-                    [M] Karte
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- SKĀRIENJŪTĪGĀ VADĪBA (Mobilajām ierīcēm) -->
-    <div id="touch-controls" class="hidden md:hidden fixed bottom-44 left-3 right-3 z-20 flex justify-between pointer-events-none">
-        <div class="flex gap-2 pointer-events-auto">
-            <button id="touch-left" class="w-14 h-14 rounded-2xl glass-panel text-2xl font-black active:bg-sky-500/50">◀</button>
-            <button id="touch-right" class="w-14 h-14 rounded-2xl glass-panel text-2xl font-black active:bg-sky-500/50">▶</button>
-        </div>
-        <div class="flex gap-2 pointer-events-auto">
-            <button id="touch-brake" class="w-14 h-14 rounded-2xl glass-panel text-xs font-black text-rose-400 active:bg-rose-500/50">BREMZE</button>
-            <button id="touch-gas" class="w-14 h-14 rounded-2xl glass-panel text-xs font-black text-emerald-400 active:bg-emerald-500/50">GĀZE</button>
-        </div>
-    </div>
-
-    <!-- PILNEKRĀNA INTERAKTĪVĀ EIROPAS KARTE [M] -->
-    <div id="worldmap-modal" class="hidden fixed inset-0 z-40 flex items-center justify-center bg-slate-950/88 backdrop-blur-md p-3 sm:p-6">
-        <div class="glass-panel w-full max-w-5xl h-[88vh] rounded-3xl p-4 sm:p-6 border border-emerald-400/30 flex flex-col">
-            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-700/80">
-                <div>
-                    <h2 class="text-lg sm:text-2xl font-black text-white">🗺️ Eiropas & Baltijas Maģistrāļu Karte (8000 x 8000)</h2>
-                    <p class="text-xs text-slate-400">Uzklikšķini uz jebkuras pilsētas, lai uzstādītu GPS maršrutu! Redzami visi tiešsaistes šoferi.</p>
-                </div>
-                <div class="flex items-center gap-2">
-                    <button id="clear-waypoint-btn" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300">Notīrīt GPS</button>
-                    <button id="close-map-btn" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-rose-500/30 text-white font-bold">✕</button>
-                </div>
-            </div>
-            <div class="relative flex-1 rounded-2xl overflow-hidden border border-slate-700 bg-slate-950">
-                <canvas id="fullmap-canvas" class="w-full h-full cursor-crosshair"></canvas>
-                <div class="absolute bottom-3 left-3 glass-panel px-3 py-2 rounded-xl text-[11px] space-y-1 pointer-events-none">
-                    <div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-white inline-block"></span> Tu</div>
-                    <div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-sky-400 inline-block"></span> Tiešsaistes šoferi</div>
-                    <div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-sm bg-emerald-400 inline-block"></span> DUS / Serviss / Atpūta</div>
-                    <div class="flex items-center gap-2"><span class="w-4 h-0.5 bg-amber-400 inline-block"></span> GPS Maršruts</div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- KRAVU BIRŽAS MODĀLAIS LOGS -->
-    <div id="jobs-modal" class="hidden fixed inset-0 z-40 flex items-center justify-center bg-slate-950/85 backdrop-blur-sm p-4">
-        <div class="glass-panel max-w-3xl w-full rounded-3xl p-5 sm:p-6 border border-amber-400/30 max-h-[86vh] flex flex-col">
-            <div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-700">
-                <div>
-                    <h2 class="text-xl font-black text-white">📦 Starptautiskā Kravu Birža</h2>
-                    <p class="text-xs text-slate-400">Dažādi piekabju veidi: Refrižerators, Cisterna, Kokvedējs, Smagā tehnika un ADR!</p>
-                </div>
-                <div class="flex items-center gap-2">
-                    <button id="refresh-jobs-btn" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-amber-300">🔄 Atjaunot</button>
-                    <button id="close-jobs-btn" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold">✕</button>
-                </div>
-            </div>
-            <div id="jobs-list" class="overflow-y-auto space-y-2.5 pr-1 flex-1"></div>
-        </div>
-    </div>
-
-    <!-- GARĀŽAS UN SERVISA MODĀLAIS LOGS -->
-    <div id="garage-modal" class="hidden fixed inset-0 z-40 flex items-center justify-center bg-slate-950/85 backdrop-blur-sm p-4">
-        <div class="glass-panel max-w-xl w-full rounded-3xl p-5 sm:p-6 border border-sky-400/30 max-h-[88vh] overflow-y-auto">
-            <div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-700">
-                <div>
-                    <h2 class="text-xl font-black text-white">🔧 Garāža, Tūnings & Serviss</h2>
-                    <p class="text-xs text-slate-400">Uzlabo dzinēju, pārnesumkārbu, remontē bojājumus vai maini krāsu</p>
-                </div>
-                <button id="close-garage-btn" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold">✕</button>
-            </div>
-
-            <div class="space-y-3">
-                <div class="p-3.5 rounded-2xl bg-slate-900/85 border border-slate-700 flex items-center justify-between gap-3">
-                    <div>
-                        <div class="font-bold text-sm text-white">⚡ Dzinēja Čipošana (Stage <span id="upg-engine-lvl">1</span>/5)</div>
-                        <div class="text-xs text-slate-400">+65 ZS un augstāks maksimālais ātrums</div>
-                    </div>
-                    <button id="buy-engine-btn" class="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-black text-xs btn-glow shrink-0">
-                        Uzlabot (€900)
-                    </button>
-                </div>
-
-                <div class="p-3.5 rounded-2xl bg-slate-900/85 border border-slate-700 flex items-center justify-between gap-3">
-                    <div>
-                        <div class="font-bold text-sm text-white">⛽ Lielāka Degvielas Bāka (Līm. <span id="upg-fuel-lvl">1</span>/5)</div>
-                        <div class="text-xs text-slate-400">Par 16% mazāks degvielas patēriņš</div>
-                    </div>
-                    <button id="buy-fuel-btn" class="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-black text-xs btn-glow shrink-0">
-                        Uzlabot (€700)
-                    </button>
-                </div>
-
-                <div class="p-3.5 rounded-2xl bg-slate-900/85 border border-slate-700 flex items-center justify-between gap-3">
-                    <div>
-                        <div class="font-bold text-sm text-white">🛠️ Pilns Vilcēja Remonts</div>
-                        <div class="text-xs text-slate-400">Atjauno vilcēja un piekabes stāvokli uz 100%</div>
-                    </div>
-                    <button id="repair-truck-btn" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs btn-glow shrink-0">
-                        Salabot (€200)
-                    </button>
-                </div>
-
-                <div class="p-3.5 rounded-2xl bg-slate-900/85 border border-slate-700 flex items-center justify-between gap-3">
-                    <div>
-                        <div class="font-bold text-sm text-white">🆘 Evakuators uz Rīgu + Pilna bāka + Atpūta</div>
-                        <div class="text-xs text-slate-400">Teleports uz Rīgas bāzi ar pilnu bāku</div>
-                    </div>
-                    <button id="rescue-btn" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs btn-glow shrink-0">
-                        Izsaukt (€150)
-                    </button>
-                </div>
-            </div>
-        </div>
+<div id="login-modal">
+    <div class="modal-box">
+        <h2>EURO TRUCK SIMULATOR 3</h2>
+        <p style="font-size: 13px; color: #aaa; margin-top: 5px;">Tiešsaistes kravu pārvadājumu sistēma</p>
+        <input type="text" id="driver-name" placeholder="Ievadi šofera vārdu..." maxlength="16">
+        <button id="start-btn">Sākt braucienu</button>
     </div>
 </div>
 
+<canvas id="game-canvas"></canvas>
+
+<div id="hud">
+    <div id="top-bar" class="panel">
+        <div class="stat-box">
+            <div>Šoferis: <span id="hud-name" class="stat-val">-</span></div>
+            <div>Bilance: <span id="hud-money" class="stat-val">€0</span></div>
+            <div>Līmenis: <span id="hud-level" class="stat-val">1</span></div>
+            <div>Nobraukums: <span id="hud-odometer" class="stat-val">0.0 km</span></div>
+        </div>
+        <div style="font-size: 13px; color: #aaa;">Vadība: W, A, S, D | Bremzes: SPACE | Kamera: C</div>
+    </div>
+
+    <div id="online-players" class="panel">
+        <h3>Tiešsaistes šoferi (<span id="player-count">1</span>)</h3>
+        <div id="players-list"></div>
+    </div>
+
+    <div id="job-panel" class="panel">
+        <h3 style="color: #ffa500; margin-bottom: 6px;">Kravas birža</h3>
+        <div id="job-info" style="font-size: 13px; line-height: 1.4;">Nav aktīvas kravas. Pieņem pasūtījumu, lai pelnītu naudu!</div>
+        <button id="take-job-btn">Pieņemt kravu (Rīga -> Berlīne | €2,450)</button>
+        <button id="refuel-btn" style="background: #2b8a3e; color: #fff;">Uzpildīt degvielu (€150)</button>
+    </div>
+
+    <div id="dashboard" class="panel">
+        <div class="gauge-row"><span>Ātrums:</span> <span id="hud-speed" style="font-size: 20px; font-weight: bold; color: #ffa500;">0 km/h</span></div>
+        <div class="gauge-row"><span>Pārnesums:</span> <span id="hud-gear">N</span></div>
+        <div class="gauge-row"><span>Apgriezieni (RPM):</span> <span id="hud-rpm">800</span></div>
+        <div class="bar-container"><div id="rpm-bar" class="bar-fill" style="width: 15%;"></div></div>
+        
+        <div class="gauge-row"><span>Degviela:</span> <span id="hud-fuel">100%</span></div>
+        <div class="bar-container"><div id="fuel-bar" class="bar-fill" style="width: 100%; background: #2b8a3e;"></div></div>
+    </div>
+</div>
+
+<!-- Firebase SDK (Modular v9 compat vienkāršai integrācijai) -->
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
+
 <script>
 /**
- * EURO TRUCK SIMULATOR 3: ULTIMATE EUROPE MULTIPLAYER (LV)
- * 8000 x 8000 Pasaules mērogs • 18 Pilsētas • Reālistiska Kabīne & Piekabes Fizika • AI Satiksme • Firebase Realtime MP
+ * 1. FIREBASE KONFIGURĀCIJA UN DATU SINHRONIZĀCIJA
  */
-
-// 1. FIREBASE MULTIPLAYER KONFIGURĀCIJA
 const firebaseConfig = {
-    databaseURL: "https://msinas-default-rtdb.europe-west1.firebasedatabase.app/"
+    databaseURL: "https://viss-d2f83-default-rtdb.europe-west1.firebasedatabase.app/"
 };
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
 
-let db = null;
-let playersRef = null;
-let chatRef = null;
-const myPlayerId = "ets3_" + Math.random().toString(36).substring(2, 10);
-let isFirebaseConnected = false;
-
-try {
-    firebase.initializeApp(firebaseConfig);
-    db = firebase.database();
-    playersRef = db.ref("ets3_ultimate_players");
-    chatRef = db.ref("ets3_ultimate_chat");
-
-    db.ref(".info/connected").on("value", (snap) => {
-        const badge = document.getElementById("db-status-badge");
-        if (snap.val() === true) {
-            isFirebaseConnected = true;
-            if (badge) {
-                badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400"></span> Eiropas Serveris Tiešsaistē`;
-                badge.className = "flex items-center gap-1.5 text-xs text-emerald-400 font-bold";
-            }
-        } else {
-            isFirebaseConnected = false;
-            if (badge) {
-                badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-rose-400"></span> Bezsaistes režīms`;
-                badge.className = "flex items-center gap-1.5 text-xs text-rose-400 font-bold";
-            }
-        }
-    });
-} catch (err) {
-    console.error("Firebase savienojuma kļūda:", err);
-}
-
-// 2. 18 EIROPAS UN BALTIJAS PILSĒTAS (8000 x 8000 KARTE)
-const WORLD_HALF = 4000;
-
-const CITIES = [
-    // Latvija & Baltija
-    { id: "riga", name: "Rīga", country: "LATVIJA", x: 0, z: 0, color: "#0ea5e9", biome: "baltic", landmark: "port", desc: "Baltijas galvaspilsēta, Vanšu tilts un jūras osta" },
-    { id: "smiltene", name: "Smiltene", x: 680, z: -520, country: "LATVIJA", color: "#10b981", biome: "forest", landmark: "sawmill", desc: "Vidzemes mežu, kokrūpniecības un piena centrs" },
-    { id: "valmiera", name: "Valmiera", x: 420, z: -780, country: "LATVIJA", color: "#f59e0b", biome: "forest", landmark: "river", desc: "Gaujas senlejas industriālā pērle" },
-    { id: "liepaja", name: "Liepāja", x: -1150, z: 220, country: "LATVIJA", color: "#ec4899", biome: "coast", landmark: "windfarm", desc: "Vēju pilsēta, Baltijas jūras osta un vēja parki" },
-    { id: "daugavpils", name: "Daugavpils", x: 960, z: 540, country: "LATVIJA", color: "#6366f1", biome: "plains", landmark: "fortress", desc: "Daugavas cietoksnis un dzelzceļa mezgls" },
-    { id: "tallina", name: "Tallina", x: 260, z: -1750, country: "IGAUNIJA", color: "#8b5cf6", biome: "coast", landmark: "spire", desc: "Ziemeļu jūras vārti un vecpilsētas torņi" },
-    { id: "kauna", name: "Kauņa", x: -240, z: 1150, country: "LIETUVA", color: "#14b8a6", biome: "plains", landmark: "hub", desc: "Centrālais Baltijas tranzīta krustpunkts" },
-    { id: "vilna", name: "Viļņa", x: 420, z: 1380, country: "LIETUVA", color: "#ef4444", biome: "plains", landmark: "tvtower", desc: "Lietuvas galvaspilsēta un TV tornis" },
-
-    // Ziemeļeiropa & Centrāleiropa
-    { id: "stokholma", name: "Stokholma", x: -1250, z: -2400, country: "ZVIEDRIJA", color: "#38bdf8", biome: "coast", landmark: "bridges", desc: "Skandināvijas arhipelāga tilti" },
-    { id: "varsava", name: "Varšava", x: -380, z: 2250, country: "POLIJA", color: "#f43f5e", biome: "plains", landmark: "skyscrapers", desc: "Mūsdienu debesskrāpji un Vislas maģistrāle" },
-    { id: "berline", name: "Berlīne", x: -1750, z: 1850, country: "VĀCIJA", color: "#eab308", biome: "plains", landmark: "gate", desc: "Vācijas autobāņu sirds un Brandenburgas vārti" },
-    { id: "praga", name: "Prāga", x: -1520, z: 2680, country: "ČEHIJA", color: "#d97706", biome: "forest", landmark: "spire", desc: "Zelta pilsēta ar vēsturiskajiem torņiem" },
-    { id: "vine", name: "Vīne", x: -1150, z: 3250, country: "AUSTRIJA", color: "#fb7185", biome: "plains", landmark: "ferris", desc: "Donavas krasti un Prātera panorāmas rats" },
-
-    // Rietumeiropa & Alpi
-    { id: "amsterdama", name: "Amsterdama", x: -2850, z: 1350, country: "NĪDERLANDE", color: "#fb923c", biome: "coast", landmark: "windmill", desc: "Kanāli, vējdzirnavas un Roterdamas kravu koridors" },
-    { id: "parize", name: "Parīze", x: -3350, z: 2450, country: "FRANCIJA", color: "#60a5fa", biome: "plains", landmark: "eiffel", desc: "Metāla tornis un Rietumeiropas ātrgaitas šosejas" },
-    { id: "minhene", name: "Minhene", x: -2150, z: 2950, country: "VĀCIJA", color: "#22d3ee", biome: "alpine", landmark: "industrial", desc: "Alpu pakāje un Bavārijas autobūves centrs" },
-    { id: "cirihe", name: "Cīrihe", x: -2750, z: 3250, country: "ŠVEICE", color: "#f8fafc", biome: "alpine", landmark: "alps", desc: "Sniegotās Alpu virsotnes un kalnu pārejas" },
-    { id: "milana", name: "Milāna", x: -2550, z: 3750, country: "ITĀLIJA", color: "#4ade80", biome: "sunny", landmark: "skyscrapers", desc: "Dienvidu saulainie līdzenumi un modes metropole" }
-];
-
-const cityMap = {};
-CITIES.forEach(c => cityMap[c.id] = c);
-
-// Eiropas Maģistrāļu tīkls
-const ROADS = [
-    ["riga", "valmiera"],
-    ["valmiera", "smiltene"],
-    ["riga", "smiltene"],
-    ["valmiera", "tallina"],
-    ["tallina", "stokholma"], // Jūras tilts / prāmju koridors
-    ["riga", "liepaja"],
-    ["riga", "daugavpils"],
-    ["riga", "kauna"],
-    ["daugavpils", "vilna"],
-    ["kauna", "vilna"],
-    ["kauna", "varsava"],
-    ["vilna", "varsava"],
-    ["varsava", "berline"],
-    ["liepaja", "berline"],
-    ["berline", "amsterdama"],
-    ["amsterdama", "parize"],
-    ["berline", "praga"],
-    ["praga", "vine"],
-    ["praga", "minhene"],
-    ["vine", "minhene"],
-    ["minhene", "cirihe"],
-    ["parize", "cirihe"],
-    ["cirihe", "milana"],
-    ["vine", "milana"]
-];
-
-// Degvielas uzpildes stacijas (DUS), Atpūtas vietas, Svaru kontrole & Maksas ceļi
-const GAS_STATIONS = [
-    { x: 210, z: -390, name: "Circle K Rīga-Vidzeme" },
-    { x: -580, z: 110, name: "Virši-A Kurzeme" },
-    { x: -120, z: 580, name: "Neste Bauska-Panevēža" },
-    { x: 340, z: -1260, name: "Olerex Igaunija" },
-    { x: -1060, z: 2050, name: "Orlen Polija-Vācija" },
-    { x: -2300, z: 1600, name: "Shell Autobahn West" },
-    { x: -2450, z: 3100, name: "Agip Alpu Pāreja" },
-    { x: -3100, z: 1900, name: "TotalEnergies Benelux" }
-];
-
-const REST_STOPS = [
-    { x: 540, z: -640, name: "Gaujas Atpūtas Parkings" },
-    { x: -310, z: 1700, name: "Suvalku Šoferu Stāvlaukums" },
-    { x: -1830, z: 2400, name: "Dresdenes Autohof" },
-    { x: -2650, z: 3500, name: "Gotarda Kalnu Atpūta" }
-];
-
-const TOLL_BOOTHS = [
-    { x: -1065, z: 2050, angle: Math.atan2(-1750 - (-380), 1850 - 2250), name: "Polijas-Vācijas Maksas Punkts", fee: 15 },
-    { x: -3100, z: 1900, angle: Math.atan2(-3350 - (-2850), 2450 - 1350), name: "Francijas Péage", fee: 20 },
-    { x: -2650, z: 3500, angle: Math.atan2(-2550 - (-2750), 3750 - 3250), name: "Itālijas Autostrada", fee: 18 }
-];
-
-const WEIGH_STATIONS = [
-    { x: 480, z: 270, name: "Latgales Svaru Kontrole" },
-    { x: -1635, z: 2265, name: "Čehijas Transporta Kontrole" }
-];
-
-// Kravu veidi ar dažādiem 3D piekabju modeļiem
-const CARGO_CATALOG = [
-    { name: "Smiltenes Siers un Piena Produkti", trailerType: "box", weight: "19 t", basePay: 750, adr: false },
-    { name: "Vidzemes Zāģmateriāli un Baļķi", trailerType: "logs", weight: "25 t", basePay: 950, adr: false },
-    { name: "Aviācijas Degviela (ADR)", trailerType: "tanker", weight: "22 t", basePay: 1450, adr: true },
-    { name: "Caterpillar Ekskavators (Lielgabarīts)", trailerType: "lowboy", weight: "32 t", basePay: 1850, adr: false },
-    { name: "Medicīnas Vakcīnas (Refrižerators)", trailerType: "box", weight: "14 t", basePay: 1200, adr: false },
-    { name: "Tērauda Konstrukcijas un Caurules", trailerType: "logs", weight: "27 t", basePay: 1050, adr: false },
-    { name: "Ķīmiskie Reaģenti (ADR Bīstams)", trailerType: "tanker", weight: "21 t", basePay: 1650, adr: true }
-];
-
-const TRUCK_SPECS = {
-    scania:   { name: "Scania R500 V8", maxSpeed: 96, accel: 26, fuelRate: 1.0, hp: 500 },
-    volvo:    { name: "Volvo FH16 750", maxSpeed: 94, accel: 33, fuelRate: 1.15, hp: 750 },
-    mercedes: { name: "Mercedes Actros MP5", maxSpeed: 95, accel: 25, fuelRate: 0.82, hp: 530 },
-    man:      { name: "MAN TGX Individual", maxSpeed: 105, accel: 28, fuelRate: 1.05, hp: 640 }
-};
-
-// 3. SPĒLĒTĀJA STĀVOKLIS (AR LOCALSTORAGE SAGLABĀŠANU)
-const defaultState = {
-    started: false,
-    name: "Šoferis_LV",
-    model: "scania",
-    color: "#ef4444",
-    x: 0,
-    z: 24,
-    angle: 0,
-    trailerAngle: 0,
-    speed: 0,
-    steerAngle: 0,
-    rpm: 650,
-    gear: 0,
-    money: 3500,
+const playerId = "driver_" + Math.random().toString(36).substr(2, 9);
+let playerData = {
+    name: "Šoferis",
+    money: 5000,
     xp: 0,
+    level: 1,
+    odometer: 0,
     fuel: 100,
-    truckHp: 100,
-    energy: 100,
-    lightsOn: true,
-    highBeams: false,
-    beaconsOn: false,
-    blinkerLeft: false,
-    blinkerRight: false,
-    hazardsOn: false,
-    honking: false,
-    cameraMode: 0, // 0: Sekojošā, 1: 3D Kabīnes Interjers, 2: Motora pārsegs, 3: Drona skats
-    engineLevel: 1,
-    fuelLevel: 1,
-    trailerAttached: false,
-    trailerType: "box",
-    activeJob: null,
-    customWaypoint: null,
-    currentCityId: "riga"
+    x: 0,
+    z: 0,
+    rotY: 0,
+    speed: 0,
+    lastActive: Date.now()
 };
 
-const playerState = Object.assign({}, defaultState);
+let activeJob = null;
+let targetMarker = null;
+const otherPlayersMeshes = {};
 
-function loadSavedProfile() {
-    try {
-        const raw = localStorage.getItem("ets3_lv_profile");
-        if (raw) {
-            const saved = JSON.parse(raw);
-            if (saved.name) document.getElementById("driver-name-input").value = saved.name;
-            if (saved.money !== undefined) playerState.money = saved.money;
-            if (saved.xp !== undefined) playerState.xp = saved.xp;
-            if (saved.engineLevel) playerState.engineLevel = saved.engineLevel;
-            if (saved.fuelLevel) playerState.fuelLevel = saved.fuelLevel;
-        }
-    } catch (e) {}
+// Datu saglabāšana Firebase
+function savePlayerToFirebase() {
+    if (!playerData.name) return;
+    playerData.lastActive = Date.now();
+    db.ref('ets3/players/' + playerId).set(playerData);
 }
-function saveProfile() {
-    try {
-        localStorage.setItem("ets3_lv_profile", JSON.stringify({
-            name: playerState.name,
-            money: playerState.money,
-            xp: playerState.xp,
-            engineLevel: playerState.engineLevel,
-            fuelLevel: playerState.fuelLevel
-        }));
-    } catch (e) {}
-}
-loadSavedProfile();
 
-// 4. PROCEDURĀLAIS WEB AUDIO SKAŅU DZINĒJS (Dīzelis, Pneimo bremzes, Taure, Relejs)
-let audioCtx = null;
-let audioMuted = false;
-let engineOsc1 = null;
-let engineOsc2 = null;
-let engineGain = null;
-let engineFilter = null;
-
-function initAudioEngine() {
-    if (audioCtx) {
-        if (audioCtx.state === "suspended") audioCtx.resume();
-        return;
+// Profila ielāde pēc vārda (ja spēlētājs jau eksistē)
+async function loadOrCreateProfile(name) {
+    const safeKey = name.toLowerCase().replace(/[^a-z0-9]/g, '_');
+    const snapshot = await db.ref('ets3/profiles/' + safeKey).once('value');
+    if (snapshot.exists()) {
+        const saved = snapshot.val();
+        playerData.money = saved.money ?? 5000;
+        playerData.xp = saved.xp ?? 0;
+        playerData.level = saved.level ?? 1;
+        playerData.odometer = saved.odometer ?? 0;
+        playerData.fuel = saved.fuel ?? 100;
     }
-    try {
-        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-
-        // Nepārtraukta dīzeļdzinēja rūkoņa
-        engineOsc1 = audioCtx.createOscillator();
-        engineOsc2 = audioCtx.createOscillator();
-        engineFilter = audioCtx.createBiquadFilter();
-        engineGain = audioCtx.createGain();
-
-        engineOsc1.type = "sawtooth";
-        engineOsc2.type = "triangle";
-        engineOsc1.frequency.value = 34;
-        engineOsc2.frequency.value = 68;
-
-        engineFilter.type = "lowpass";
-        engineFilter.frequency.value = 140;
-
-        engineGain.gain.value = 0.04;
-
-        engineOsc1.connect(engineFilter);
-        engineOsc2.connect(engineFilter);
-        engineFilter.connect(engineGain);
-        engineGain.connect(audioCtx.destination);
-
-        engineOsc1.start();
-        engineOsc2.start();
-    } catch (e) {}
+    playerData.name = name;
+    saveProfilePermanent();
 }
 
-function updateEngineSound() {
-    if (!audioCtx || !engineOsc1 || !engineGain) return;
-    if (audioMuted || !playerState.started) {
-        engineGain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.08);
-        return;
-    }
-    const rpmNorm = (playerState.rpm - 600) / 1800;
-    const baseFreq = 32 + rpmNorm * 58;
-    engineOsc1.frequency.setTargetAtTime(baseFreq, audioCtx.currentTime, 0.06);
-    engineOsc2.frequency.setTargetAtTime(baseFreq * 2.02, audioCtx.currentTime, 0.06);
-    engineFilter.frequency.setTargetAtTime(120 + rpmNorm * 320, audioCtx.currentTime, 0.06);
-    engineGain.gain.setTargetAtTime(0.035 + rpmNorm * 0.045, audioCtx.currentTime, 0.08);
-}
-
-function playTruckHorn(vol = 0.25) {
-    if (audioMuted) return;
-    try {
-        initAudioEngine();
-        const now = audioCtx.currentTime;
-        const o1 = audioCtx.createOscillator();
-        const o2 = audioCtx.createOscillator();
-        const g = audioCtx.createGain();
-        o1.type = "sawtooth";
-        o2.type = "sawtooth";
-        o1.frequency.setValueAtTime(138, now);
-        o2.frequency.setValueAtTime(174, now);
-        g.gain.setValueAtTime(0.01, now);
-        g.gain.linearRampToValueAtTime(vol, now + 0.04);
-        g.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
-        o1.connect(g); o2.connect(g); g.connect(audioCtx.destination);
-        o1.start(now); o2.start(now);
-        o1.stop(now + 0.68); o2.stop(now + 0.68);
-    } catch (e) {}
-}
-
-function playAirBrakeSound() {
-    if (audioMuted || !audioCtx) return;
-    try {
-        const bufferSize = audioCtx.sampleRate * 0.28;
-        const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
-        const data = buffer.getChannelData(0);
-        for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
-
-        const noise = audioCtx.createBufferSource();
-        noise.buffer = buffer;
-        const filter = audioCtx.createBiquadFilter();
-        filter.type = "bandpass";
-        filter.frequency.value = 2400;
-        const gain = audioCtx.createGain();
-        gain.gain.setValueAtTime(0.09, audioCtx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.26);
-
-        noise.connect(filter); filter.connect(gain); gain.connect(audioCtx.destination);
-        noise.start();
-    } catch (e) {}
-}
-
-function playBlinkerClick(high = true) {
-    if (audioMuted || !audioCtx) return;
-    try {
-        const now = audioCtx.currentTime;
-        const osc = audioCtx.createOscillator();
-        const g = audioCtx.createGain();
-        osc.type = "sine";
-        osc.frequency.setValueAtTime(high ? 920 : 740, now);
-        g.gain.setValueAtTime(0.025, now);
-        g.gain.exponentialRampToValueAtTime(0.001, now + 0.03);
-        osc.connect(g); g.connect(audioCtx.destination);
-        osc.start(now); osc.stop(now + 0.035);
-    } catch (e) {}
-}
-
-function playSuccessSound() {
-    if (audioMuted) return;
-    try {
-        initAudioEngine();
-        const now = audioCtx.currentTime;
-        [523.25, 659.25, 783.99, 1046.50].forEach((freq, i) => {
-            const osc = audioCtx.createOscillator();
-            const g = audioCtx.createGain();
-            osc.type = "triangle";
-            osc.frequency.setValueAtTime(freq, now + i * 0.08);
-            g.gain.setValueAtTime(0.14, now + i * 0.08);
-            g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.08 + 0.35);
-            osc.connect(g); g.connect(audioCtx.destination);
-            osc.start(now + i * 0.08); osc.stop(now + i * 0.08 + 0.38);
-        });
-    } catch (e) {}
-}
-
-// 5. THREE.JS 3D PASAULES UN LAIKAPSTĀKĻU DZINĒJS
-const canvas = document.getElementById("three-canvas");
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.outputEncoding = THREE.sRGBEncoding;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.12;
-
-const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x7dd3fc);
-scene.fog = new THREE.FogExp2(0x7dd3fc, 0.0011);
-
-const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.25, 1350);
-
-// Apgaismojums
-const hemiLight = new THREE.HemisphereLight(0xffffff, 0x365314, 0.8);
-scene.add(hemiLight);
-
-const sunLight = new THREE.DirectionalLight(0xfff7ed, 1.05);
-sunLight.position.set(160, 260, 140);
-sunLight.castShadow = true;
-sunLight.shadow.mapSize.width = 2048;
-sunLight.shadow.mapSize.height = 2048;
-sunLight.shadow.camera.near = 10;
-sunLight.shadow.camera.far = 750;
-sunLight.shadow.bias = -0.0004;
-sunLight.shadow.normalBias = 0.35;
-const sd = 220;
-sunLight.shadow.camera.left = -sd;
-sunLight.shadow.camera.right = sd;
-sunLight.shadow.camera.top = sd;
-sunLight.shadow.camera.bottom = -sd;
-scene.add(sunLight);
-
-// Zemes virsma (8500 x 8500) + Baltijas un Ziemeļu jūra rietumos/ziemeļos
-const groundGeo = new THREE.PlaneGeometry(8800, 8800);
-function makeNoiseTex(base, vary, size, rep) {
-    const c = document.createElement('canvas'); c.width = c.height = size;
-    const g = c.getContext('2d');
-    g.fillStyle = base; g.fillRect(0, 0, size, size);
-    for (let i = 0; i < size * 14; i++) {
-        const v = Math.floor(Math.random() * vary * 2 - vary);
-        g.fillStyle = `rgba(${v > 0 ? 255 : 0},${v > 0 ? 255 : 20},${v > 0 ? 200 : 0},${Math.abs(v) / 400})`;
-        g.fillRect(Math.random() * size, Math.random() * size, 2 + Math.random() * 5, 2 + Math.random() * 5);
-    }
-    const t = new THREE.CanvasTexture(c);
-    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep, rep);
-    t.anisotropy = 8; t.encoding = THREE.sRGBEncoding;
-    return t;
-}
-const groundMat = new THREE.MeshStandardMaterial({ map: makeNoiseTex('#3f7a35', 60, 256, 700), roughness: 0.96, metalness: 0 });
-const groundMesh = new THREE.Mesh(groundGeo, groundMat);
-groundMesh.rotation.x = -Math.PI / 2;
-groundMesh.receiveShadow = true;
-scene.add(groundMesh);
-
-// Jūras ūdens plakne (Rietumos un Ziemeļos pie Liepājas, Tallinas, Stokholmas)
-const seaGeo = new THREE.PlaneGeometry(4200, 5200);
-const seaMat = new THREE.MeshPhongMaterial({ color: 0x0b7cb5, shininess: 140, specular: 0x9bd8ff, transparent: true, opacity: 0.93, map: makeNoiseTex('#1b8fc4', 90, 256, 90) });
-const seaMesh = new THREE.Mesh(seaGeo, seaMat);
-seaMesh.rotation.x = -Math.PI / 2;
-seaMesh.position.set(-2400, 0.03, -1550);
-seaMesh.visible = false;
-const SEA_POLYS = [
-    [[-1900,450],[-1260,300],[-1150,-250],[-700,-500],[-380,-950],[-100,-1450],[80,-1950],[-300,-2500],[-1100,-2250],[-1190,-2900],[-1900,-2900]],
-    [[-2350,-2900],[-1900,-2900],[-1900,450],[-2350,450]],
-    [[-4400,-4400],[-2350,-4400],[-2350,-1500],[-2700,300],[-3000,1100],[-3250,1750],[-4400,1750]]
-];
-function inSea(x, z) {
-    return SEA_POLYS.some(P => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [xi, zi] = P[i], [xj, zj] = P[j]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c; } return c; });
-}
-seaMat.map.repeat.set(1 / 70, 1 / 70);
-SEA_POLYS.forEach(P => {
-    const sh = new THREE.Shape(P.map(([x, z]) => new THREE.Vector2(x, -z)));
-    const m = new THREE.Mesh(new THREE.ShapeGeometry(sh), seaMat); m.rotation.x = -Math.PI / 2; m.position.y = 0.05; scene.add(m);
-});
-
-// Debess kupols ar gradientu, saules disku un zvaigznēm
-const skyUniforms = { uTop: { value: new THREE.Color(0x2563eb) }, uHor: { value: new THREE.Color(0x7dd3fc) }, uSunDir: { value: new THREE.Vector3(0.5, 0.7, 0.4).normalize() }, uStars: { value: 0 } };
-const skyDome = new THREE.Mesh(new THREE.SphereGeometry(1200, 32, 16), new THREE.ShaderMaterial({
-    uniforms: skyUniforms, side: THREE.BackSide, depthWrite: false, fog: false,
-    vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-    fragmentShader: 'varying vec3 vP; uniform vec3 uTop; uniform vec3 uHor; uniform vec3 uSunDir; uniform float uStars; float h(vec3 p){ return fract(sin(dot(floor(p*160.0), vec3(12.9,78.2,37.7)))*43758.5); } void main(){ float t = pow(clamp(vP.y,0.0,1.0),0.55); vec3 c = mix(uHor,uTop,t); float s = max(dot(vP,normalize(uSunDir)),0.0); c += vec3(1.0,0.85,0.55)*pow(s,900.0)*2.2 + vec3(1.0,0.6,0.3)*pow(s,8.0)*0.25; if(uStars>0.0 && h(vP)>0.9985) c += vec3(uStars); gl_FragColor = vec4(c,1.0); }'
-}));
-skyDome.renderOrder = -10; skyDome.frustumCulled = false;
-scene.add(skyDome);
-function setSky(hor, top, stars) { skyUniforms.uHor.value.copy(hor); skyUniforms.uTop.value.copy(top); skyUniforms.uStars.value = stars || 0; }
-
-// Mākoņi (sprite slāņi, lēni dreifē)
-const cloudTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
-    for (let i = 0; i < 14; i++) { const x = 30 + Math.random() * 68, y = 44 + Math.random() * 40, r = 18 + Math.random() * 22, gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(255,255,255,0.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); }
-    return new THREE.CanvasTexture(c); })();
-const clouds = [];
-for (let i = 0; i < 60; i++) {
-    const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex, transparent: true, opacity: 0.85, depthWrite: false, fog: false }));
-    m.scale.set(260 + Math.random() * 260, 120 + Math.random() * 80, 1);
-    m.position.set((Math.random() - 0.5) * 2600, 170 + Math.random() * 90, (Math.random() - 0.5) * 2600);
-    scene.add(m); clouds.push(m);
-}
-
-// 6. CEĻU TĪKLS, PILSĒTAS, BIOMI UN INFRASTRUKTŪRA
-const asphaltTex = makeNoiseTex('#2b3038', 38, 256, 1);
-const lampPoleGeo = new THREE.CylinderGeometry(0.14, 0.2, 9, 6), lampPoleMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.6, metalness: 0.5 });
-const lampHeadGeo = new THREE.SphereGeometry(0.55, 8, 6), lampHeadMat = new THREE.MeshBasicMaterial({ color: 0xffd9a0 });
-function createHighway(x1, z1, x2, z2) {
-    const dx = x2 - x1;
-    const dz = z2 - z1;
-    const len = Math.hypot(dx, dz);
-    const angle = Math.atan2(dx, dz);
-
-    const group = new THREE.Group();
-    group.position.set((x1 + x2) / 2, 0.08, (z1 + z2) / 2);
-    group.rotation.y = angle;
-
-    // 4 joslu plata šoseja (22 vienības plata)
-    const roadMesh = new THREE.Mesh(
-        new THREE.PlaneGeometry(22, len + 12),
-        (() => { const t = asphaltTex.clone(); t.needsUpdate = true; t.repeat.set(3, (len + 12) / 14); return new THREE.MeshStandardMaterial({ map: t, roughness: 0.82, metalness: 0.05 }); })()
-    );
-    roadMesh.rotation.x = -Math.PI / 2;
-    roadMesh.receiveShadow = true;
-    group.add(roadMesh);
-
-    // Baltās malējās līnijas
-    const edgeGeo = new THREE.PlaneGeometry(0.4, len + 8);
-    const edgeMat = new THREE.MeshBasicMaterial({ color: 0xf1f5f9 });
-    const lEdge = new THREE.Mesh(edgeGeo, edgeMat);
-    lEdge.rotation.x = -Math.PI / 2;
-    lEdge.position.set(-10.1, 0.02, 0);
-    const rEdge = lEdge.clone();
-    rEdge.position.set(10.1, 0.02, 0);
-    group.add(lEdge, rEdge);
-
-    // Dzeltenā dubultā viduslīnija + joslu dalījums
-    const centerLine = new THREE.Mesh(
-        new THREE.PlaneGeometry(0.35, len + 6),
-        new THREE.MeshBasicMaterial({ color: 0xfacc15 })
-    );
-    centerLine.rotation.x = -Math.PI / 2;
-    centerLine.position.set(0, 0.02, 0);
-    group.add(centerLine);
-
-    // Pārtrauktās joslu līnijas
-    const dashCount = Math.floor(len / 18);
-    const dashGeo = new THREE.PlaneGeometry(0.28, 6);
-    const dashMat = new THREE.MeshBasicMaterial({ color: 0xcbd5e1 });
-    for (let i = 0; i < dashCount; i++) {
-        const zPos = -len / 2 + i * 18 + 9;
-        const d1 = new THREE.Mesh(dashGeo, dashMat);
-        d1.rotation.x = -Math.PI / 2;
-        d1.position.set(-5, 0.02, zPos);
-        const d2 = d1.clone();
-        d2.position.set(5, 0.02, zPos);
-        group.add(d1, d2);
-    }
-
-    // Ceļa stabiņi ik pēc 65 vienībām
-    const postCount = Math.floor(len / 65);
-    const postGeo = new THREE.BoxGeometry(0.25, 1.1, 0.25);
-    const postMat = new THREE.MeshBasicMaterial({ color: 0xf97316 });
-    for (let i = 1; i < postCount; i++) {
-        const zp = -len / 2 + i * 65;
-        const pL = new THREE.Mesh(postGeo, postMat);
-        pL.position.set(-11.2, 0.55, zp);
-        const pR = pL.clone();
-        pR.position.set(11.2, 0.55, zp);
-        group.add(pL, pR);
-    }
-
-    const lampN = Math.max(1, Math.floor(len / 120));
-    const poles = new THREE.InstancedMesh(lampPoleGeo, lampPoleMat, lampN * 2), heads = new THREE.InstancedMesh(lampHeadGeo, lampHeadMat, lampN * 2), mm = new THREE.Matrix4();
-    for (let i = 0; i < lampN; i++) for (let k = 0; k < 2; k++) {
-        const zl = -len / 2 + (i + 0.5) * (len / lampN), xl = k ? 12.8 : -12.8;
-        mm.makeTranslation(xl, 4.5, zl); poles.setMatrixAt(i * 2 + k, mm);
-        mm.makeTranslation(xl + (k ? -0.9 : 0.9), 9.1, zl); heads.setMatrixAt(i * 2 + k, mm);
-    }
-    poles.castShadow = true; group.add(poles, heads);
-    scene.add(group);
-}
-
-ROADS.forEach(([id1, id2]) => {
-    const c1 = cityMap[id1];
-    const c2 = cityMap[id2];
-    if (c1 && c2) createHighway(c1.x, c1.z, c2.x, c2.z);
-});
-
-function makeWindowTex(lit) {
-    const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
-    g.fillStyle = lit ? '#000' : '#b8c0cc'; g.fillRect(0, 0, 64, 64);
-    for (let y = 0; y < 8; y++) for (let x = 0; x < 6; x++) {
-        const on = Math.random() < 0.45;
-        g.fillStyle = lit ? (on ? '#ffd27a' : '#000') : (on ? '#e8f1ff' : '#1e293b');
-        g.fillRect(x * 10 + 3, y * 8 + 2, 6, 5);
-    }
-    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.encoding = THREE.sRGBEncoding; return t;
-}
-const cityBldMats = [], _winBase = makeWindowTex(false), _winLit = makeWindowTex(true);
-function makeBuildingMat(color, w, h) {
-    const a = _winBase.clone(), b = _winLit.clone(); a.needsUpdate = b.needsUpdate = true;
-    a.repeat.set(Math.max(1, Math.round(w / 6)), Math.max(1, Math.round(h / 8))); b.repeat.copy(a.repeat);
-    const m = new THREE.MeshStandardMaterial({ color, map: a, emissive: 0xffffff, emissiveMap: b, emissiveIntensity: 0, roughness: 0.75, metalness: 0.1 });
-    cityBldMats.push(m); return m;
-}
-
-// Pilsētu izbūve ar unikāliem orientieriem (Landmarks)
-const cityRings = {};
-const windTurbineRotors = [];
-
-CITIES.forEach(city => {
-    const g = new THREE.Group();
-    g.position.set(city.x, 0, city.z);
-
-    // Pilsētas termināļa laukums
-    const plaza = new THREE.Mesh(
-        new THREE.CircleGeometry(48, 36),
-        new THREE.MeshLambertMaterial({ color: 0x334155 })
-    );
-    plaza.rotation.x = -Math.PI / 2;
-    plaza.position.y = 0.09;
-    plaza.receiveShadow = true;
-    g.add(plaza);
-
-    // Iekraušanas / Izkraušanas gredzens
-    const ring = new THREE.Mesh(
-        new THREE.RingGeometry(10, 13, 36),
-        new THREE.MeshBasicMaterial({ color: city.color, side: THREE.DoubleSide })
-    );
-    ring.rotation.x = -Math.PI / 2;
-    ring.position.y = 0.15;
-    g.add(ring);
-    cityRings[city.id] = ring;
-
-    // Pilsētas apbūve
-    const palette = [0x475569, 0x64748b, 0x94a3b8, 0x0284c7, 0xd97706, 0x334155];
-    for (let i = 0; i < 8; i++) {
-        const ang = (i / 8) * Math.PI * 2 + 0.25;
-        const dist = 34 + (i % 3) * 6;
-        const w = 11 + (i % 3) * 4;
-        const h = (city.landmark === "skyscrapers" ? 28 : 14) + (i % 4) * 9;
-        const d = 11 + (i % 2) * 5;
-        const b = new THREE.Mesh(
-            new THREE.BoxGeometry(w, h, d),
-            makeBuildingMat(palette[i % palette.length], w, h)
-        );
-        b.position.set(Math.cos(ang) * dist, h / 2, Math.sin(ang) * dist);
-        b.rotation.y = -ang;
-        b.castShadow = true;
-        b.receiveShadow = true;
-        g.add(b);
-    }
-
-    // Specifiskie orientieri (Alpi, Eifeļa tornis, Vēja ģeneratori, TV tornis, Ostas celtņi)
-    if (city.landmark === "eiffel" || city.landmark === "tvtower") {
-        const tower = new THREE.Mesh(
-            new THREE.ConeGeometry(9, 78, 4),
-            new THREE.MeshLambertMaterial({ color: city.landmark === "eiffel" ? 0xb45309 : 0xe2e8f0 })
-        );
-        tower.position.set(0, 39, -38);
-        g.add(tower);
-    } else if (city.landmark === "alps") {
-        // Sniegotas Alpu virsotnes ap Cīrihi
-        for (let m = 0; m < 6; m++) {
-            const ma = (m / 6) * Math.PI * 2;
-            const peak = new THREE.Mesh(
-                new THREE.ConeGeometry(55, 130 + (m % 2) * 45, 6),
-                new THREE.MeshLambertMaterial({ color: 0xf8fafc })
-            );
-            peak.position.set(Math.cos(ma) * 140, 65, Math.sin(ma) * 140);
-            g.add(peak);
-        }
-    } else if (city.landmark === "windfarm") {
-        for (let w = 0; w < 3; w++) {
-            const pole = new THREE.Mesh(
-                new THREE.CylinderGeometry(0.6, 1.1, 45),
-                new THREE.MeshLambertMaterial({ color: 0xf8fafc })
-            );
-            pole.position.set(-45 + w * 45, 22.5, -45);
-            const rotor = new THREE.Group();
-            rotor.position.set(-45 + w * 45, 45, -43.8);
-            for (let b = 0; b < 3; b++) {
-                const blade = new THREE.Mesh(new THREE.BoxGeometry(0.8, 16, 0.2), new THREE.MeshBasicMaterial({ color: 0xffffff }));
-                blade.position.y = 8;
-                const pivot = new THREE.Group();
-                pivot.rotation.z = (b * Math.PI * 2) / 3;
-                pivot.add(blade);
-                rotor.add(pivot);
-            }
-            windTurbineRotors.push(rotor);
-            g.add(pole, rotor);
-        }
-    }
-
-    scene.add(g);
-});
-
-// DUS, Atpūtas vietas, Maksas vārti un Svaru kontrole
-const tollGates = [];
-
-GAS_STATIONS.forEach(gs => {
-    const g = new THREE.Group();
-    g.position.set(gs.x, 0, gs.z);
-    const pad = new THREE.Mesh(new THREE.BoxGeometry(26, 0.2, 22), new THREE.MeshLambertMaterial({ color: 0x0f172a }));
-    pad.position.y = 0.1;
-    const roof = new THREE.Mesh(new THREE.BoxGeometry(20, 1.4, 15), new THREE.MeshBasicMaterial({ color: 0x10b981 }));
-    roof.position.set(0, 7.5, 0);
-    g.add(pad, roof);
-    scene.add(g);
-});
-
-REST_STOPS.forEach(rs => {
-    const g = new THREE.Group();
-    g.position.set(rs.x, 0, rs.z);
-    const lot = new THREE.Mesh(new THREE.BoxGeometry(30, 0.18, 24), new THREE.MeshLambertMaterial({ color: 0x1e293b }));
-    lot.position.y = 0.09;
-    const sign = new THREE.Mesh(new THREE.BoxGeometry(4, 5, 0.6), new THREE.MeshBasicMaterial({ color: 0x3b82f6 }));
-    sign.position.set(0, 3.5, -10);
-    g.add(lot, sign);
-    scene.add(g);
-});
-
-TOLL_BOOTHS.forEach(tb => {
-    const g = new THREE.Group();
-    g.position.set(tb.x, 0, tb.z);
-    g.rotation.y = tb.angle;
-    const booth = new THREE.Mesh(new THREE.BoxGeometry(3, 4.5, 4), new THREE.MeshLambertMaterial({ color: 0xf59e0b }));
-    booth.position.set(-11, 2.25, 0);
-    const bar = new THREE.Mesh(new THREE.BoxGeometry(18, 0.3, 0.3), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
-    bar.position.set(-2, 2.2, 0);
-    g.add(booth, bar);
-    scene.add(g);
-    tollGates.push({ ...tb, bar, paidCooldown: 0 });
-});
-
-WEIGH_STATIONS.forEach(ws => {
-    const pad = new THREE.Mesh(new THREE.BoxGeometry(24, 0.22, 16), new THREE.MeshBasicMaterial({ color: 0x8b5cf6 }));
-    pad.position.set(ws.x, 0.11, ws.z);
-    scene.add(pad);
-});
-
-// Daba: 1200 koki un klintis visā 8000x8000 kartē
-function distToSegment(px, pz, x1, z1, x2, z2) {
-    const l2 = (x2 - x1) ** 2 + (z2 - z1) ** 2;
-    if (l2 === 0) return Math.hypot(px - x1, pz - z1);
-    let t = ((px - x1) * (x2 - x1) + (pz - z1) * (z2 - z1)) / l2;
-    t = Math.max(0, Math.min(1, t));
-    return Math.hypot(px - (x1 + t * (x2 - x1)), pz - (z1 + t * (z2 - z1)));
-}
-
-function buildWorldNature() {
-    const N = 4200;
-    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4a3525, roughness: 1 });
-    const pineMat = new THREE.MeshStandardMaterial({ color: 0x1f5c3f, roughness: 0.9, flatShading: true });
-    const birchMat = new THREE.MeshStandardMaterial({ color: 0x6faa3a, roughness: 0.9, flatShading: true });
-    const bushMat = new THREE.MeshStandardMaterial({ color: 0x2f7d32, roughness: 1, flatShading: true });
-    const trunkIM = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.4, 0.7, 4, 6), trunkMat, N);
-    const pineIM = [0, 1, 2].map(k => new THREE.InstancedMesh(new THREE.ConeGeometry(3.4 - k * 0.9, 5, 7), pineMat, N));
-    const birchIM = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(3.1, 0), birchMat, N);
-    const bushIM = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.4, 0), bushMat, N * 2);
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), sc = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
-    const put = (im, idx, x, y, z, s, ry) => { q.setFromAxisAngle(up, ry); p.set(x, y * s, z); sc.set(s, s * (0.9 + Math.random() * 0.3), s); m.compose(p, q, sc); im.setMatrixAt(idx, m); };
-    let nT = 0, nP = 0, nB = 0, nBu = 0, attempts = 0;
-    while (nT < N && attempts < 16000) {
-        attempts++;
-        const tx = (Math.random() - 0.5) * 7600, tz = (Math.random() - 0.5) * 7600;
-        if (inSea(tx, tz)) continue;
-        let blocked = false;
-        for (const c of CITIES) { if (Math.hypot(tx - c.x, tz - c.z) < 62) { blocked = true; break; } }
-        if (blocked) continue;
-        for (const [id1, id2] of ROADS) { const c1 = cityMap[id1], c2 = cityMap[id2]; if (distToSegment(tx, tz, c1.x, c1.z, c2.x, c2.z) < 16) { blocked = true; break; } }
-        if (blocked) continue;
-        const s = 0.8 + Math.random() * 1.0, ry = Math.random() * 6.28;
-        if (Math.random() < 0.7) {
-            put(trunkIM, nT++, tx, 2, tz, s, ry);
-            [0, 1, 2].forEach(k => put(pineIM[k], nP, tx, 6 + k * 3.2, tz, s, ry));
-            nP++;
-        } else {
-            put(trunkIM, nT++, tx, 2, tz, s, ry);
-            put(birchIM, nB++, tx, 6.6, tz, s, ry);
-        }
-        if (Math.random() < 0.5) put(bushIM, nBu++, tx + 3 + Math.random() * 4, 0.9, tz + Math.random() * 6, 0.7 + Math.random() * 0.8, ry);
-    }
-    [[trunkIM, nT], [birchIM, nB], [bushIM, nBu], ...pineIM.map(x => [x, nP])].forEach(([im, n]) => { im.count = n; im.castShadow = true; im.receiveShadow = true; im.instanceMatrix.needsUpdate = true; scene.add(im); });
-}
-buildWorldNature();
-
-// 7. DETALIZĒTS VILCĒJS, PUSPIEKABE UN 3D KABĪNES INTERJERS
-function createDetailedTruck(colorHex, modelType = "scania", isLocal = false) {
-    const root = new THREE.Group();
-    const paintMat = new THREE.MeshPhongMaterial({ color: colorHex, shininess: 85 });
-    const darkMat = new THREE.MeshLambertMaterial({ color: 0x111827 });
-    const chromeMat = new THREE.MeshPhongMaterial({ color: 0xe2e8f0, shininess: 110 });
-    const glassMat = new THREE.MeshPhongMaterial({ color: 0x0f172a, shininess: 130, transparent: true, opacity: isLocal ? 0.35 : 0.85 });
-
-    // Šasija un degvielas bākas
-    const chassis = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.65, 7.2), darkMat);
-    chassis.position.set(0, 0.95, 0.4);
-    chassis.castShadow = true;
-    root.add(chassis);
-
-    const tankL = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 2.2, 12), chromeMat);
-    tankL.rotation.x = Math.PI / 2;
-    tankL.position.set(-1.15, 0.95, 0.5);
-    const tankR = tankL.clone();
-    tankR.position.set(1.15, 0.95, 0.5);
-    root.add(tankL, tankR);
-
-    // Kabīne (atšķirīga forma pēc modeļa)
-    const cabHeight = modelType === "volvo" ? 2.95 : 2.75;
-    const cab = new THREE.Mesh(new THREE.BoxGeometry(2.55, cabHeight, 2.7), paintMat);
-    cab.position.set(0, 1.1 + cabHeight / 2, -1.65);
-    cab.castShadow = true;
-    root.add(cab);
-
-    // Jumta spoilers & Bākugunis
-    const spoiler = new THREE.Mesh(new THREE.BoxGeometry(2.45, 0.55, 1.9), paintMat);
-    spoiler.position.set(0, 1.1 + cabHeight + 0.25, -1.3);
-    root.add(spoiler);
-
-    const beaconMat = new THREE.MeshBasicMaterial({ color: 0x78350f });
-    const beaconL = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.28, 10), beaconMat);
-    beaconL.position.set(-0.95, 1.1 + cabHeight + 0.62, -1.9);
-    const beaconR = beaconL.clone();
-    beaconR.position.set(0.95, 1.1 + cabHeight + 0.62, -1.9);
-    root.add(beaconL, beaconR);
-
-    // Vējstikls & Hromēta reste
-    const windshield = new THREE.Mesh(new THREE.BoxGeometry(2.35, 1.1, 0.1), glassMat);
-    windshield.position.set(0, 2.85, -3.01);
-    root.add(windshield);
-
-    const grille = new THREE.Mesh(new THREE.BoxGeometry(1.9, 1.2, 0.14), chromeMat);
-    grille.position.set(0, 1.55, -3.01);
-    root.add(grille);
-
-    // Lukturi un Pagriezienu rādītāji
-    const hlMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
-    const hlL = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.24, 0.1), hlMat);
-    hlL.position.set(-0.95, 1.15, -3.02);
-    const hlR = hlL.clone();
-    hlR.position.set(0.95, 1.15, -3.02);
-
-    const blinkLMat = new THREE.MeshBasicMaterial({ color: 0x451a03 });
-    const blinkRMat = new THREE.MeshBasicMaterial({ color: 0x451a03 });
-    const blL = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.24, 0.12), blinkLMat);
-    blL.position.set(-1.22, 1.15, -3.01);
-    const blR = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.24, 0.12), blinkRMat);
-    blR.position.set(1.22, 1.15, -3.01);
-    root.add(hlL, hlR, blL, blR);
-
-    // 3D Kabīnes Interjers (Stūre, Panelis, Logu tīrītāji) vietējam spēlētājam
-    let steeringWheel = null;
-    let wiperL = null;
-    let wiperR = null;
-    let spotLight = null;
-
-    if (isLocal) {
-        // Priekšējais panelis kabīnē
-        const dash = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.65, 0.7), new THREE.MeshLambertMaterial({ color: 0x0f172a }));
-        dash.position.set(0, 2.15, -2.55);
-        root.add(dash);
-
-        // Stūres rats
-        steeringWheel = new THREE.Mesh(
-            new THREE.TorusGeometry(0.24, 0.035, 8, 20),
-            new THREE.MeshLambertMaterial({ color: 0x334155 })
-        );
-        steeringWheel.position.set(-0.58, 2.48, -2.18);
-        steeringWheel.rotation.x = -Math.PI / 4;
-        root.add(steeringWheel);
-
-        // Spidometra ekrāns kabīnē
-        const clusterScreen = new THREE.Mesh(
-            new THREE.PlaneGeometry(0.45, 0.22),
-            new THREE.MeshBasicMaterial({ color: 0x0ea5e9 })
-        );
-        clusterScreen.position.set(-0.58, 2.52, -2.45);
-        clusterScreen.rotation.x = -0.3;
-        root.add(clusterScreen);
-
-        // Logu tīrītāji
-        const wiperGeo = new THREE.BoxGeometry(0.04, 0.65, 0.04);
-        const wiperMat = new THREE.MeshBasicMaterial({ color: 0x090d16 });
-        wiperL = new THREE.Mesh(wiperGeo, wiperMat);
-        wiperL.position.set(-0.45, 2.45, -3.04);
-        wiperR = new THREE.Mesh(wiperGeo, wiperMat);
-        wiperR.position.set(0.45, 2.45, -3.04);
-        root.add(wiperL, wiperR);
-
-        // Reāls gaismas stars uz ceļa
-        spotLight = new THREE.SpotLight(0xfffbeb, 2.1, 110, Math.PI / 4.5, 0.35, 1);
-        spotLight.position.set(0, 2.3, -3.0);
-        spotLight.target.position.set(0, 0, -32);
-        root.add(spotLight);
-        root.add(spotLight.target);
-    }
-
-    // 6 Riteņi
-    const wheelGeo = new THREE.CylinderGeometry(0.58, 0.58, 0.48, 16);
-    wheelGeo.rotateZ(Math.PI / 2);
-    const tireMat = new THREE.MeshLambertMaterial({ color: 0x090d16 });
-    const frontWheels = [];
-
-    [
-        [-1.28, 0.58, -2.0, true], [1.28, 0.58, -2.0, true],
-        [-1.28, 0.58, 1.9, false], [1.28, 0.58, 1.9, false],
-        [-1.28, 0.58, 3.2, false], [1.28, 0.58, 3.2, false]
-    ].forEach(([wx, wy, wz, isFront]) => {
-        const w = new THREE.Mesh(wheelGeo, tireMat);
-        w.position.set(wx, wy, wz);
-        root.add(w);
-        if (isFront) frontWheels.push(w);
-    });
-
-    return {
-        group: root,
-        paintMat,
-        hlMat,
-        blinkLMat,
-        blinkRMat,
-        beaconMat,
-        steeringWheel,
-        wiperL,
-        wiperR,
-        spotLight,
-        frontWheels
-    };
-}
-
-// Atsevišķa artikulēta Puspiekabe (grozās ap sakabes tapu!)
-function createArticulatedTrailer() {
-    const tGroup = new THREE.Group();
-
-    const wheelGeo = new THREE.CylinderGeometry(0.56, 0.56, 0.46, 14);
-    wheelGeo.rotateZ(Math.PI / 2);
-    const tireMat = new THREE.MeshLambertMaterial({ color: 0x090d16 });
-
-    // Piekabes šasija
-    const frame = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.4, 9.6), new THREE.MeshLambertMaterial({ color: 0x1e293b }));
-    frame.position.set(0, 0.9, 4.8);
-    tGroup.add(frame);
-
-    // 1. Standarta Refrižeratora/Furgona kaste
-    const boxCargo = new THREE.Group();
-    const boxBody = new THREE.Mesh(new THREE.BoxGeometry(2.65, 3.1, 9.5), new THREE.MeshLambertMaterial({ color: 0xf8fafc }));
-    boxBody.position.set(0, 2.65, 4.8);
-    boxBody.castShadow = true;
-    const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.7, 0.55, 9.52), new THREE.MeshLambertMaterial({ color: 0x0284c7 }));
-    stripe.position.set(0, 2.35, 4.8);
-    boxCargo.add(boxBody, stripe);
-    tGroup.add(boxCargo);
-
-    // 2. Cisterna (Tanker)
-    const tankerCargo = new THREE.Group();
-    const cyl = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.25, 9.2, 18), new THREE.MeshPhongMaterial({ color: 0xe2e8f0, shininess: 100 }));
-    cyl.rotation.x = Math.PI / 2;
-    cyl.position.set(0, 2.35, 4.8);
-    cyl.castShadow = true;
-    const hazardBand = new THREE.Mesh(new THREE.CylinderGeometry(1.27, 1.27, 1.4, 18), new THREE.MeshBasicMaterial({ color: 0xf97316 }));
-    hazardBand.rotation.x = Math.PI / 2;
-    hazardBand.position.set(0, 2.35, 4.8);
-    tankerCargo.add(cyl, hazardBand);
-    tankerCargo.visible = false;
-    tGroup.add(tankerCargo);
-
-    // 3. Kokvedējs / Baļķi (Logs)
-    const logsCargo = new THREE.Group();
-    const logGeo = new THREE.CylinderGeometry(0.32, 0.32, 9.0, 8);
-    logGeo.rotateX(Math.PI / 2);
-    const logMat = new THREE.MeshLambertMaterial({ color: 0x92400e });
-    for (let row = 0; row < 3; row++) {
-        for (let col = -2; col <= 2; col++) {
-            const log = new THREE.Mesh(logGeo, logMat);
-            log.position.set(col * 0.48, 1.45 + row * 0.55, 4.8);
-            logsCargo.add(log);
-        }
-    }
-    logsCargo.visible = false;
-    tGroup.add(logsCargo);
-
-    // 4. Smagā tehnika (Lowboy ar Ekskavatoru)
-    const lowboyCargo = new THREE.Group();
-    const excBody = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.6, 3.6), new THREE.MeshLambertMaterial({ color: 0xfacc15 }));
-    excBody.position.set(0, 2.0, 4.8);
-    const excArm = new THREE.Mesh(new THREE.BoxGeometry(0.45, 2.4, 0.5), new THREE.MeshLambertMaterial({ color: 0x1e293b }));
-    excArm.position.set(0, 3.1, 3.1);
-    excArm.rotation.x = -0.5;
-    lowboyCargo.add(excBody, excArm);
-    lowboyCargo.visible = false;
-    tGroup.add(lowboyCargo);
-
-    // Piekabes riteņi (3 asis)
-    [7.2, 8.3, 9.4].forEach(wz => {
-        [-1.25, 1.25].forEach(wx => {
-            const w = new THREE.Mesh(wheelGeo, tireMat);
-            w.position.set(wx, 0.56, wz);
-            tGroup.add(w);
-        });
-    });
-
-    // Aizmugurējie bremžu un pagriezienu lukturi
-    const tailMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
-    const tailBar = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.25, 0.1), tailMat);
-    tailBar.position.set(0, 1.0, 9.62);
-    tGroup.add(tailBar);
-
-    tGroup.visible = false;
-    scene.add(tGroup);
-
-    return {
-        group: tGroup,
-        variants: { box: boxCargo, tanker: tankerCargo, logs: logsCargo, lowboy: lowboyCargo },
-        setType(type) {
-            Object.entries(this.variants).forEach(([k, mesh]) => {
-                mesh.visible = (k === type);
-            });
-        }
-    };
-}
-
-let myTruck = createDetailedTruck(playerState.color, playerState.model, true);
-scene.add(myTruck.group);
-const myTrailer = createArticulatedTrailer();
-
-// 3D Galamērķa bāka debesīs
-const targetBeacon = new THREE.Mesh(
-    new THREE.CylinderGeometry(3.2, 3.2, 140, 16, 1, true),
-    new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.35, side: THREE.DoubleSide })
-);
-targetBeacon.visible = false;
-scene.add(targetBeacon);
-
-// 8. LIETUS DAĻIŅAS UN DINAMISKIE LAIKAPSTĀKĻI / DIENNAKTS CIKLS
-const WEATHER_MODES = [
-    { id: "clear", label: "☀️ Skaidrs", sky: 0x7dd3fc, fog: 0.0009, rain: false },
-    { id: "sunset", label: "🌅 Saulriets", sky: 0xf97316, fog: 0.0012, rain: false },
-    { id: "night", label: "🌙 Nakts", sky: 0x060b19, fog: 0.0016, rain: false },
-    { id: "rain", label: "🌧️ Lietusgāze", sky: 0x334155, fog: 0.0024, rain: true }
-];
-let currentWeatherIdx = 0;
-let gameMinutes = 12 * 60; // 12:00
-
-// Lietus daļiņu sistēma
-const rainCount = 900;
-const rainGeo = new THREE.BufferGeometry();
-const rainPositions = new Float32Array(rainCount * 3);
-for (let i = 0; i < rainCount; i++) {
-    rainPositions[i * 3] = (Math.random() - 0.5) * 90;
-    rainPositions[i * 3 + 1] = Math.random() * 40;
-    rainPositions[i * 3 + 2] = (Math.random() - 0.5) * 90;
-}
-rainGeo.setAttribute("position", new THREE.BufferAttribute(rainPositions, 3));
-const rainPoints = new THREE.Points(rainGeo, new THREE.PointsMaterial({ color: 0xbae6fd, size: 0.35, transparent: true, opacity: 0.7 }));
-rainPoints.visible = false;
-scene.add(rainPoints);
-
-function applyWeather(idx) {
-    currentWeatherIdx = idx % WEATHER_MODES.length;
-    const w = WEATHER_MODES[currentWeatherIdx];
-    scene.background.setHex(w.sky);
-    window._lockSky = w.id !== 'clear';
-    { const hor = new THREE.Color(w.sky), top = hor.clone().multiplyScalar(w.id === 'night' ? 0.6 : 0.55).lerp(new THREE.Color(w.id === 'clear' ? 0x1d4ed8 : 0x000000), w.id === 'clear' ? 0.45 : 0);
-      setSky(hor, top, w.id === 'night' ? 0.9 : 0); }
-    scene.fog.color.setHex(w.sky);
-    scene.fog.density = w.fog;
-    rainPoints.visible = w.rain;
-
-    const isNight = w.id === "night";
-    hemiLight.intensity = isNight ? 0.25 : 0.82;
-    sunLight.intensity = isNight ? 0.15 : (w.id === "sunset" ? 0.75 : 1.05);
-    sunLight.color.setHex(w.id === "sunset" ? 0xfdba74 : 0xfff7ed);
-
-    document.getElementById("hud-weather-icon").textContent = w.label;
-}
-
-// 9. INTELIĢENTĀ AI SATIKSME (45+ AUTOMAŠĪNAS PA VISU EIROPU)
-const aiVehicles = [];
-function spawnAITraffic() {
-    const carColors = [0xef4444, 0x3b82f6, 0xeab308, 0xf8fafc, 0x10b981, 0x64748b, 0xa855f7];
-    const bodyGeo = new THREE.BoxGeometry(2.0, 1.35, 4.4);
-
-    for (let i = 0; i < 48; i++) {
-        const road = ROADS[i % ROADS.length];
-        const c1 = cityMap[road[0]];
-        const c2 = cityMap[road[1]];
-        const dir = i % 2 === 0 ? 1 : -1;
-        const startC = dir === 1 ? c1 : c2;
-        const endC = dir === 1 ? c2 : c1;
-
-        const mesh = new THREE.Mesh(
-            bodyGeo,
-            new THREE.MeshLambertMaterial({ color: carColors[i % carColors.length] })
-        );
-        mesh.position.y = 0.75;
-        mesh.castShadow = true;
-        scene.add(mesh);
-
-        aiVehicles.push({
-            mesh,
-            fromC: startC,
-            toC: endC,
-            progress: Math.random(),
-            speed: 26 + Math.random() * 16
-        });
-    }
-}
-spawnAITraffic();
-
-function updateAITraffic(dt) {
-    aiVehicles.forEach(ai => {
-        const dx = ai.toC.x - ai.fromC.x;
-        const dz = ai.toC.z - ai.fromC.z;
-        const dist = Math.hypot(dx, dz) || 1;
-        const angle = Math.atan2(dx, dz);
-
-        // Labās puses satiksmes nobīde (+5.2 vienības pa labi)
-        const rightX = Math.cos(angle) * 5.2;
-        const rightZ = -Math.sin(angle) * 5.2;
-
-        const wx = ai.fromC.x + dx * ai.progress + rightX;
-        const wz = ai.fromC.z + dz * ai.progress + rightZ;
-
-        // Ja spēlētājs ir tieši priekšā, AI piebremzē
-        const distToPlayer = Math.hypot(wx - playerState.x, wz - playerState.z);
-        const currentSpd = distToPlayer < 22 ? 0 : ai.speed;
-
-        ai.progress += (currentSpd * dt) / dist;
-        if (ai.progress >= 1) {
-            ai.progress = 0;
-            const tmp = ai.fromC;
-            ai.fromC = ai.toC;
-            ai.toC = tmp;
-        }
-
-        ai.mesh.position.set(wx, 0.75, wz);
-        ai.mesh.rotation.y = angle + Math.PI;
+function saveProfilePermanent() {
+    const safeKey = playerData.name.toLowerCase().replace(/[^a-z0-9]/g, '_');
+    db.ref('ets3/profiles/' + safeKey).set({
+        name: playerData.name,
+        money: Math.round(playerData.money),
+        xp: Math.round(playerData.xp),
+        level: playerData.level,
+        odometer: Number(playerData.odometer.toFixed(2)),
+        fuel: Number(playerData.fuel.toFixed(1))
     });
 }
 
-// 10. PAZIŅOJUMI UN KRAVU BIRŽA
-function showToast(text, type = "info") {
-    const container = document.getElementById("toast-container");
-    const el = document.createElement("div");
-    const styles = {
-        info: "border-sky-400 text-sky-100",
-        success: "border-emerald-400 text-emerald-100",
-        warning: "border-amber-400 text-amber-100",
-        error: "border-rose-400 text-rose-100"
-    };
-    el.className = `glass-panel px-4 py-2.5 rounded-2xl border-l-4 ${styles[type] || styles.info} text-xs sm:text-sm font-bold shadow-2xl transition-all duration-300`;
-    el.textContent = text;
-    container.appendChild(el);
-    setTimeout(() => {
-        el.style.opacity = "0";
-        el.style.transform = "translateY(-8px)";
-        setTimeout(() => el.remove(), 300);
-    }, 3600);
-}
-
-function showCityBanner(city) {
-    const banner = document.getElementById("city-entry-banner");
-    document.getElementById("banner-country").textContent = city.country;
-    document.getElementById("banner-city").textContent = city.name.toUpperCase();
-    document.getElementById("banner-desc").textContent = city.desc;
-    banner.classList.remove("hidden", "city-banner-anim");
-    void banner.offsetWidth;
-    banner.classList.add("city-banner-anim");
-}
-
-function generateJobs() {
-    const listEl = document.getElementById("jobs-list");
-    listEl.innerHTML = "";
-
-    for (let i = 0; i < 8; i++) {
-        // Pirmās 3 kravas vienmēr sākas tuvākajā pilsētā ērtākai spēlei
-        const fromCity = i < 3 ? (cityMap[playerState.currentCityId] || CITIES[0]) : CITIES[Math.floor(Math.random() * CITIES.length)];
-        let toCity = CITIES[Math.floor(Math.random() * CITIES.length)];
-        while (toCity.id === fromCity.id) {
-            toCity = CITIES[Math.floor(Math.random() * CITIES.length)];
-        }
-
-        const cargo = CARGO_CATALOG[Math.floor(Math.random() * CARGO_CATALOG.length)];
-        const distKm = Math.round(Math.hypot(toCity.x - fromCity.x, toCity.z - fromCity.z) * 0.55);
-        const reward = Math.round(cargo.basePay + distKm * 2.1);
-        const xpReward = Math.round(80 + distKm * 0.7);
-
-        const typeBadges = {
-            box: "🧊 Refrižerators",
-            tanker: "🛢️ Cisterna",
-            logs: "🪵 Kokvedējs / Platforma",
-            lowboy: "🚜 Lielgabarīts"
-        };
-
-        const card = document.createElement("div");
-        card.className = "p-3.5 rounded-2xl bg-slate-900/90 border border-slate-700 hover:border-amber-400/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition";
-        card.innerHTML = `
-            <div>
-                <div class="flex flex-wrap items-center gap-1.5 mb-1">
-                    <span class="px-2 py-0.5 text-[10px] font-bold bg-sky-500/20 text-sky-300 rounded">${typeBadges[cargo.trailerType]}</span>
-                    <span class="px-2 py-0.5 text-[10px] font-bold bg-amber-500/20 text-amber-300 rounded">${cargo.weight}</span>
-                    ${cargo.adr ? '<span class="px-2 py-0.5 text-[10px] font-black bg-rose-500/25 text-rose-300 rounded">☢️ ADR</span>' : ''}
-                    <span class="font-bold text-sm text-white">${cargo.name}</span>
-                </div>
-                <div class="text-xs text-slate-300 font-semibold">
-                    📍 <span class="text-sky-400">${fromCity.name} (${fromCity.country})</span> ➔ 🏁 <span class="text-emerald-400">${toCity.name} (${toCity.country})</span>
-                    <span class="text-slate-400 ml-2 font-mono-num">(~${distKm} km)</span>
-                </div>
-            </div>
-            <div class="flex items-center justify-between sm:justify-end gap-3">
-                <div class="text-right">
-                    <div class="text-base font-mono-num font-black text-emerald-400">€ ${reward.toLocaleString()}</div>
-                    <div class="text-[10px] font-bold text-sky-400">+${xpReward} XP</div>
-                </div>
-                <button class="accept-job-btn px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs btn-glow">
-                    Pieņemt
-                </button>
-            </div>
-        `;
-
-        card.querySelector(".accept-job-btn").addEventListener("click", () => {
-            const distToPickup = Math.hypot(playerState.x - fromCity.x, playerState.z - fromCity.z);
-            const atStart = distToPickup < 55;
-
-            playerState.activeJob = {
-                cargoName: cargo.name,
-                trailerType: cargo.trailerType,
-                fromCity,
-                toCity,
-                reward,
-                xp: xpReward,
-                cargoHp: 100,
-                stage: atStart ? "deliver" : "pickup"
-            };
-
-            playerState.trailerType = cargo.trailerType;
-            myTrailer.setType(cargo.trailerType);
-
-            if (atStart) {
-                coupleTrailer(true);
-                showToast(`Piekabe sakabināta! Ved "${cargo.name}" uz ${toCity.name}!`, "success");
-            } else {
-                coupleTrailer(false);
-                showToast(`Reiss pieņemts! Dodies uz ${fromCity.name}, lai paņemtu piekabi.`, "warning");
-            }
-
-            document.getElementById("jobs-modal").classList.add("hidden");
-            updateHUD();
-        });
-
-        listEl.appendChild(card);
-    }
-}
-
-function coupleTrailer(attach) {
-    playerState.trailerAttached = attach;
-    myTrailer.group.visible = attach;
-    if (attach) {
-        playerState.trailerAngle = playerState.angle;
-        updateTrailerTransform(0.016);
-    }
-}
-
-// 11. VADĪBA, TAUSTIŅI UN UI NOTIKUMI
-const keys = {};
-
-document.querySelectorAll(".model-btn").forEach(btn => {
-    btn.addEventListener("click", () => {
-        document.querySelectorAll(".model-btn").forEach(b => {
-            b.classList.remove("active", "bg-sky-500/20", "border-2", "border-sky-400");
-            b.classList.add("bg-slate-900/80", "border", "border-slate-700");
-        });
-        btn.classList.add("active", "bg-sky-500/20", "border-2", "border-sky-400");
-        btn.classList.remove("bg-slate-900/80", "border", "border-slate-700");
-        playerState.model = btn.dataset.model;
-    });
-});
-
-document.querySelectorAll(".color-btn").forEach(btn => {
-    btn.addEventListener("click", () => {
-        document.querySelectorAll(".color-btn").forEach(b => {
-            b.classList.remove("ring-2", "ring-white", "ring-offset-2", "ring-offset-slate-900");
-        });
-        btn.classList.add("ring-2", "ring-white", "ring-offset-2", "ring-offset-slate-900");
-        playerState.color = btn.dataset.color;
-    });
-});
-
-document.getElementById("start-game-btn").addEventListener("click", () => {
-    const raw = document.getElementById("driver-name-input").value.trim();
-    playerState.name = raw || ("Šoferis_" + Math.floor(100 + Math.random() * 899));
-    playerState.started = true;
-    saveProfile();
-
-    // Pārbūvē vilcēju ar izvēlēto modeli un krāsu
-    scene.remove(myTruck.group);
-    myTruck = createDetailedTruck(playerState.color, playerState.model, true);
-    scene.add(myTruck.group);
-
-    initAudioEngine();
-    document.getElementById("login-modal").classList.add("hidden");
-    document.getElementById("hud-top").classList.remove("hidden");
-    document.getElementById("chat-panel").classList.remove("hidden");
-    document.getElementById("hud-bottom-right").classList.remove("hidden");
-    if ("ontouchstart" in window || navigator.maxTouchPoints > 0) {
-        document.getElementById("touch-controls").classList.remove("hidden");
-    }
-
-    setupFirebaseMultiplayer();
-    showCityBanner(cityMap.riga);
-    showToast(`Sveiks Eiropā, ${playerState.name}! Spied [M] kartei vai atver Kravu biržu.`, "success");
-    updateHUD();
-});
-
-// Modālie logi
-document.getElementById("btn-open-jobs").addEventListener("click", () => {
-    generateJobs();
-    document.getElementById("jobs-modal").classList.remove("hidden");
-});
-document.getElementById("refresh-jobs-btn").addEventListener("click", generateJobs);
-document.getElementById("close-jobs-btn").addEventListener("click", () => document.getElementById("jobs-modal").classList.add("hidden"));
-
-document.getElementById("btn-open-garage").addEventListener("click", () => document.getElementById("garage-modal").classList.remove("hidden"));
-document.getElementById("close-garage-btn").addEventListener("click", () => document.getElementById("garage-modal").classList.add("hidden"));
-
-const openFullMap = () => {
-    document.getElementById("worldmap-modal").classList.remove("hidden");
-    drawFullWorldMap();
-};
-document.getElementById("btn-open-map").addEventListener("click", openFullMap);
-document.getElementById("minimap-wrapper").addEventListener("click", openFullMap);
-document.getElementById("close-map-btn").addEventListener("click", () => document.getElementById("worldmap-modal").classList.add("hidden"));
-document.getElementById("clear-waypoint-btn").addEventListener("click", () => {
-    playerState.customWaypoint = null;
-    drawFullWorldMap();
-    showToast("Pielāgotais GPS punkts notīrīts.", "info");
-});
-
-// Garāžas uzlabojumi
-document.getElementById("buy-engine-btn").addEventListener("click", () => {
-    const cost = playerState.engineLevel * 900;
-    if (playerState.engineLevel >= 5) return showToast("Dzinējs jau ir Stage 5!", "info");
-    if (playerState.money < cost) return showToast("Nepietiek līdzekļu (€)!", "error");
-    playerState.money -= cost;
-    playerState.engineLevel++;
-    document.getElementById("upg-engine-lvl").textContent = playerState.engineLevel;
-    document.getElementById("buy-engine-btn").textContent = playerState.engineLevel >= 5 ? "MAKS." : `Uzlabot (€${playerState.engineLevel * 900})`;
-    playSuccessSound();
-    saveProfile();
-    showToast(`Dzinējs uzlabots uz Stage ${playerState.engineLevel}!`, "success");
-});
-
-document.getElementById("buy-fuel-btn").addEventListener("click", () => {
-    const cost = playerState.fuelLevel * 700;
-    if (playerState.fuelLevel >= 5) return showToast("Degvielas bāka jau ir 5. līmenī!", "info");
-    if (playerState.money < cost) return showToast("Nepietiek līdzekļu (€)!", "error");
-    playerState.money -= cost;
-    playerState.fuelLevel++;
-    document.getElementById("upg-fuel-lvl").textContent = playerState.fuelLevel;
-    document.getElementById("buy-fuel-btn").textContent = playerState.fuelLevel >= 5 ? "MAKS." : `Uzlabot (€${playerState.fuelLevel * 700})`;
-    playSuccessSound();
-    saveProfile();
-    showToast(`Degvielas ekonomija uzlabota (Līm. ${playerState.fuelLevel})!`, "success");
-});
-
-document.getElementById("repair-truck-btn").addEventListener("click", () => {
-    if (playerState.truckHp > 98) return showToast("Vilcējs ir ideālā stāvoklī!", "info");
-    if (playerState.money < 200) return showToast("Nepietiek naudas (€200)!", "error");
-    playerState.money -= 200;
-    playerState.truckHp = 100;
-    playSuccessSound();
-    saveProfile();
-    showToast("Vilcējs pilnībā saremontēts (100%)!", "success");
-});
-
-document.getElementById("rescue-btn").addEventListener("click", () => {
-    if (playerState.money < 150) return showToast("Nepietiek naudas (€150)!", "error");
-    playerState.money -= 150;
-    playerState.x = 0; playerState.z = 24; playerState.angle = 0; playerState.trailerAngle = 0;
-    playerState.speed = 0; playerState.fuel = 100; playerState.energy = 100;
-    document.getElementById("garage-modal").classList.add("hidden");
-    saveProfile();
-    showToast("Evakuators nogādāja vilcēju Rīgā!", "info");
-});
-
-// Laikapstākļi & Skaņa
-document.getElementById("btn-cycle-weather").addEventListener("click", () => {
-    applyWeather(currentWeatherIdx + 1);
-    showToast(`Laikapstākļi: ${WEATHER_MODES[currentWeatherIdx].label}`, "info");
-});
-
-document.getElementById("btn-toggle-audio").addEventListener("click", (e) => {
-    audioMuted = !audioMuted;
-    e.target.textContent = audioMuted ? "🔇" : "🔊";
-});
-
-// Pogas vadībai
-function triggerHorn() {
-    playTruckHorn(0.28);
-    playerState.honking = true;
-    setTimeout(() => { playerState.honking = false; }, 700);
-}
-function toggleLights() {
-    playerState.lightsOn = !playerState.lightsOn;
-    if (myTruck.spotLight) myTruck.spotLight.visible = playerState.lightsOn;
-    myTruck.hlMat.color.setHex(playerState.lightsOn ? 0xfef08a : 0x334155);
-    document.getElementById("ind-lights").className = playerState.lightsOn ? "text-emerald-400 text-[10px]" : "text-slate-600 text-[10px]";
-}
-function toggleHighBeams() {
-    playerState.highBeams = !playerState.highBeams;
-    if (myTruck.spotLight) {
-        myTruck.spotLight.intensity = playerState.highBeams ? 3.8 : 2.1;
-        myTruck.spotLight.distance = playerState.highBeams ? 165 : 110;
-    }
-    document.getElementById("ind-beam").className = playerState.highBeams ? "text-sky-400 text-[10px]" : "text-slate-600 text-[10px]";
-}
-function toggleBeacons() {
-    playerState.beaconsOn = !playerState.beaconsOn;
-    document.getElementById("ind-beacon").className = playerState.beaconsOn ? "text-amber-400 text-[10px]" : "text-slate-600 text-[10px]";
-    showToast(playerState.beaconsOn ? "Oranžās bākugunis IESLĒGTAS" : "Bākugunis IZSLĒGTAS", "info");
-}
-function cycleCamera() {
-    playerState.cameraMode = (playerState.cameraMode + 1) % 4;
-    const names = ["Sekojošā kamera", "3D Kabīnes Interjers (Stūre & Panelis)", "Motora pārsega kamera", "Drona skats"];
-    showToast(`Kamera: ${names[playerState.cameraMode]}`, "info");
-}
-
-document.getElementById("btn-horn").addEventListener("click", triggerHorn);
-document.getElementById("btn-lights").addEventListener("click", toggleLights);
-document.getElementById("btn-beacons").addEventListener("click", toggleBeacons);
-document.getElementById("btn-camera").addEventListener("click", cycleCamera);
-document.getElementById("btn-couple").addEventListener("click", () => {
-    if (!playerState.activeJob) return showToast("Vispirms pieņem kravu Kravu biržā!", "warning");
-    coupleTrailer(!playerState.trailerAttached);
-    playAirBrakeSound();
-    showToast(playerState.trailerAttached ? "Puspiekabe sakabināta!" : "Puspiekabe atkabināta!", "info");
-});
-
-// Tastatūras klausītāji
-let camOrbitYaw = 0;
-let isDraggingMouse = false;
-let lastMouseX = 0;
-
-canvas.addEventListener("mousedown", (e) => { isDraggingMouse = true; lastMouseX = e.clientX; });
-window.addEventListener("mouseup", () => { isDraggingMouse = false; camOrbitYaw *= 0.5; });
-window.addEventListener("mousemove", (e) => {
-    if (!isDraggingMouse) return;
-    camOrbitYaw -= (e.clientX - lastMouseX) * 0.006;
-    camOrbitYaw = Math.max(-2.2, Math.min(2.2, camOrbitYaw));
-    lastMouseX = e.clientX;
-});
-
-window.addEventListener("keydown", (e) => {
-    if (document.activeElement.tagName === "INPUT") return;
-    const k = e.key.toLowerCase();
-    keys[k] = true;
-    keys[e.key] = true;
-
-    if (k === " ") { e.preventDefault(); playAirBrakeSound(); }
-    if (k === "h") triggerHorn();
-    if (k === "l") toggleLights();
-    if (k === "k") toggleHighBeams();
-    if (k === "b") toggleBeacons();
-    if (k === "c") cycleCamera();
-    if (k === "m") {
-        const modal = document.getElementById("worldmap-modal");
-        if (modal.classList.contains("hidden")) openFullMap();
-        else modal.classList.add("hidden");
-    }
-    if (k === "j") {
-        generateJobs();
-        document.getElementById("jobs-modal").classList.toggle("hidden");
-    }
-    if (k === "q") { playerState.blinkerLeft = !playerState.blinkerLeft; playerState.blinkerRight = false; playerState.hazardsOn = false; }
-    if (k === "e") { playerState.blinkerRight = !playerState.blinkerRight; playerState.blinkerLeft = false; playerState.hazardsOn = false; }
-    if (k === "z") { playerState.hazardsOn = !playerState.hazardsOn; playerState.blinkerLeft = false; playerState.blinkerRight = false; }
-    if (k === "t" && playerState.activeJob) {
-        coupleTrailer(!playerState.trailerAttached);
-        playAirBrakeSound();
-    }
-});
-
-window.addEventListener("keyup", (e) => {
-    keys[e.key.toLowerCase()] = false;
-    keys[e.key] = false;
-});
-
-// Skārienjūtīgās pogas
-["touch-left:a", "touch-right:d", "touch-gas:w", "touch-brake:s"].forEach(pair => {
-    const [id, key] = pair.split(":");
-    const el = document.getElementById(id);
-    if (!el) return;
-    el.addEventListener("touchstart", (e) => { e.preventDefault(); keys[key] = true; });
-    el.addEventListener("touchend", (e) => { e.preventDefault(); keys[key] = false; });
-});
-
-// CB Rācija
-let chatCollapsed = false;
-document.getElementById("toggle-chat-btn").addEventListener("click", (e) => {
-    chatCollapsed = !chatCollapsed;
-    document.getElementById("chat-body").classList.toggle("hidden", chatCollapsed);
-    e.target.textContent = chatCollapsed ? "Rādīt" : "Slēpt";
-});
-
-function sendRadioText(msg) {
-    if (!msg) return;
-    if (chatRef && isFirebaseConnected) {
-        chatRef.push({ sender: playerState.name, text: msg, ts: firebase.database.ServerValue.TIMESTAMP });
-    } else {
-        appendChatMessage(playerState.name, msg);
-    }
-}
-
-document.getElementById("chat-form").addEventListener("submit", (e) => {
-    e.preventDefault();
-    const inp = document.getElementById("chat-input");
-    sendRadioText(inp.value.trim());
-    inp.value = "";
-});
-
-document.querySelectorAll(".quick-chat-btn").forEach(btn => {
-    btn.addEventListener("click", () => sendRadioText(btn.textContent));
-});
-
-function appendChatMessage(sender, text) {
-    const box = document.getElementById("chat-messages");
-    const row = document.createElement("div");
-    row.innerHTML = `<span class="font-bold text-sky-400">${escapeHtml(sender)}:</span> <span class="text-slate-200">${escapeHtml(text)}</span>`;
-    box.appendChild(row);
-    box.scrollTop = box.scrollHeight;
-    while (box.children.length > 45) box.removeChild(box.firstChild);
-}
-function escapeHtml(s) {
-    return s.replace(/[&<>"']/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
-}
-
-// 12. FIREBASE MULTIPLAYER SINHRONIZĀCIJA (GLUDA INTERPOLĀCIJA)
-const remotePlayers = {};
-
-function setupFirebaseMultiplayer() {
-    if (!db || !playersRef) return;
-    const myRef = playersRef.child(myPlayerId);
-    myRef.onDisconnect().remove();
-
-    setInterval(() => {
-        if (!playerState.started || !isFirebaseConnected) return;
-        myRef.set({
-            name: playerState.name,
-            level: Math.floor(playerState.xp / 500) + 1,
-            model: playerState.model,
-            color: playerState.color,
-            x: Math.round(playerState.x * 100) / 100,
-            z: Math.round(playerState.z * 100) / 100,
-            angle: Math.round(playerState.angle * 1000) / 1000,
-            trailerAngle: Math.round(playerState.trailerAngle * 1000) / 1000,
-            speed: Math.round(playerState.speed),
-            hasTrailer: Boolean(playerState.trailerAttached),
-            trailerType: playerState.trailerType,
-            honking: playerState.honking,
-            beaconsOn: playerState.beaconsOn,
-            updatedAt: firebase.database.ServerValue.TIMESTAMP
-        });
-    }, 85);
-
-    playersRef.on("value", (snap) => {
-        const all = snap.val() || {};
-        const now = Date.now();
-        const seen = new Set();
+// Tiešsaistes spēlētāju klausīšanās
+function listenToOnlinePlayers() {
+    db.ref('ets3/players').on('value', (snapshot) => {
+        const players = snapshot.val() || {};
+        const listEl = document.getElementById('players-list');
+        listEl.innerHTML = '';
         let count = 0;
+        const now = Date.now();
 
-        Object.entries(all).forEach(([id, data]) => {
-            if (data.updatedAt && now - data.updatedAt > 25000 && id !== myPlayerId) {
-                playersRef.child(id).remove();
+        Object.keys(players).forEach(id => {
+            const p = players[id];
+            // Noņemam neaktīvos spēlētājus (vecāki par 15 sek.)
+            if (now - p.lastActive > 15000) {
+                if (otherPlayersMeshes[id]) {
+                    scene.remove(otherPlayersMeshes[id]);
+                    delete otherPlayersMeshes[id];
+                }
                 return;
             }
             count++;
-            seen.add(id);
-            if (id === myPlayerId) return;
+            const row = document.createElement('div');
+            row.className = 'player-item';
+            row.innerHTML = `<span>${p.name} (Lvl ${p.level})</span><span style="color:#ffa500">${Math.round(p.speed)} km/h</span>`;
+            listEl.appendChild(row);
 
-            if (!remotePlayers[id]) {
-                const truck = createDetailedTruck(data.color || "#38bdf8", data.model || "scania", false);
-                truck.group.position.set(data.x || 0, 0, data.z || 0);
-                truck.group.rotation.y = data.angle || 0;
-                scene.add(truck.group);
-
-                const trailer = createArticulatedTrailer();
-                trailer.group.visible = Boolean(data.hasTrailer);
-                trailer.setType(data.trailerType || "box");
-
-                const tag = document.createElement("div");
-                tag.className = "nametag";
-                document.getElementById("nametags-layer").appendChild(tag);
-
-                remotePlayers[id] = {
-                    truck, trailer, tag,
-                    tx: data.x || 0, tz: data.z || 0,
-                    tang: data.angle || 0, ttrAng: data.trailerAngle || 0,
-                    wasHonking: false
-                };
-            }
-
-            const rp = remotePlayers[id];
-            rp.tx = data.x || 0;
-            rp.tz = data.z || 0;
-            rp.tang = data.angle || 0;
-            rp.ttrAng = data.trailerAngle || data.angle || 0;
-            rp.truck.paintMat.color.set(data.color || "#38bdf8");
-            rp.trailer.group.visible = Boolean(data.hasTrailer);
-            rp.trailer.setType(data.trailerType || "box");
-            rp.tag.innerHTML = `<span class="text-sky-400">[${data.level || 1}]</span> <span>${escapeHtml(data.name || "Šoferis")}</span> <span class="text-slate-400 font-mono-num">${Math.abs(data.speed || 0)} km/h</span>`;
-
-            if (data.honking && !rp.wasHonking) {
-                const d = Math.hypot(playerState.x - rp.tx, playerState.z - rp.tz);
-                if (d < 220) playTruckHorn(Math.max(0.05, 0.25 * (1 - d / 220)));
-            }
-            rp.wasHonking = Boolean(data.honking);
-            rp.tag.classList.toggle("honking", Boolean(data.honking));
-        });
-
-        Object.keys(remotePlayers).forEach(id => {
-            if (!seen.has(id)) {
-                scene.remove(remotePlayers[id].truck.group);
-                scene.remove(remotePlayers[id].trailer.group);
-                remotePlayers[id].tag.remove();
-                delete remotePlayers[id];
+            // Atjaunojam citu spēlētāju 3D modeļus
+            if (id !== playerId) {
+                if (!otherPlayersMeshes[id]) {
+                    otherPlayersMeshes[id] = createTruckMesh(0x2266cc);
+                    scene.add(otherPlayersMeshes[id]);
+                }
+                otherPlayersMeshes[id].position.set(p.x, 0, p.z);
+                otherPlayersMeshes[id].rotation.y = p.rotY;
             }
         });
-
-        document.getElementById("online-count").textContent = Math.max(1, count);
+        document.getElementById('player-count').innerText = count;
     });
 
-    if (chatRef) {
-        chatRef.limitToLast(18).on("child_added", (snap) => {
-            const m = snap.val();
-            if (m && m.sender && m.text) appendChatMessage(m.sender, m.text);
-        });
+    // Automātiska dzēšana, aizverot pārlūku
+    db.ref('ets3/players/' + playerId).onDisconnect().remove();
+}
+
+/**
+ * 2. 3D PASAULE UN KRAVAS AUTO MODELIS (THREE.JS)
+ */
+const canvas = document.getElementById('game-canvas');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x87ceeb);
+scene.fog = new THREE.Fog(0x87ceeb, 100, 600);
+
+const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+let cameraMode = 0; // 0 = 3. persona, 1 = kabīne, 2 = augšskats
+
+// Apgaismojums
+const hemiLight = new THREE.HemisphereLight(0xffffff, 0x444444, 0.8);
+scene.add(hemiLight);
+const dirLight = new THREE.DirectionalLight(0xffffff, 0.9);
+dirLight.position.set(100, 200, 100);
+dirLight.castShadow = true;
+scene.add(dirLight);
+
+// Zeme un ceļu tīkls
+const groundGeo = new THREE.PlaneGeometry(4000, 4000);
+const groundMat = new THREE.MeshStandardMaterial({ color: 0x3a5f3a });
+const ground = new THREE.Mesh(groundGeo, groundMat);
+ground.rotation.x = -Math.PI / 2;
+ground.receiveShadow = true;
+scene.add(ground);
+
+function createRoad(x, z, width, length, rotY = 0) {
+    const roadGeo = new THREE.PlaneGeometry(width, length);
+    const roadMat = new THREE.MeshStandardMaterial({ color: 0x2b2b2b });
+    const road = new THREE.Mesh(roadGeo, roadMat);
+    road.rotation.x = -Math.PI / 2;
+    road.rotation.z = rotY;
+    road.position.set(x, 0.05, z);
+    scene.add(road);
+
+    // Ceļa viduslīnija
+    const lineGeo = new THREE.PlaneGeometry(0.4, length);
+    const lineMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    const line = new THREE.Mesh(lineGeo, lineMat);
+    line.rotation.x = -Math.PI / 2;
+    line.rotation.z = rotY;
+    line.position.set(x, 0.07, z);
+    scene.add(line);
+}
+
+// Maģistrāles
+createRoad(0, 0, 16, 4000, 0);
+createRoad(0, 0, 16, 4000, Math.PI / 2);
+createRoad(400, 0, 14, 4000, 0);
+createRoad(0, -400, 14, 4000, Math.PI / 2);
+
+// Ēkas un pilsētas vide
+function generateEnvironment() {
+    const buildingMat = new THREE.MeshStandardMaterial({ color: 0x778899 });
+    for (let i = 0; i < 180; i++) {
+        const bx = (Math.random() - 0.5) * 2000;
+        const bz = (Math.random() - 0.5) * 2000;
+        if (Math.abs(bx) < 25 || Math.abs(bz) < 25 || Math.abs(bx - 400) < 25 || Math.abs(bz + 400) < 25) continue;
+        
+        const h = 10 + Math.random() * 40;
+        const geo = new THREE.BoxGeometry(15 + Math.random() * 15, h, 15 + Math.random() * 15);
+        const mesh = new THREE.Mesh(geo, buildingMat);
+        mesh.position.set(bx, h / 2, bz);
+        scene.add(mesh);
     }
 }
+generateEnvironment();
 
-// 13. REĀLISTISKA VILCĒJA UN ARTIKULĒTĀS PUSPIEKABES FIZIKA
-function updateTrailerTransform(dt) {
-    if (!playerState.trailerAttached) return;
-    // Sakabes punkts (fifth-wheel) atrodas 2.1 vienību aiz vilcēja centra
-    const hitchX = playerState.x + Math.sin(playerState.angle) * 2.1;
-    const hitchZ = playerState.z + Math.cos(playerState.angle) * 2.1;
+// Kravas automašīnas 3D ģenerators
+function createTruckMesh(cabColor = 0xd9381e) {
+    const truck = new THREE.Group();
 
-    // Piekabe plūdeni seko vilcēja virzienam (artikulācija)
-    let angleDiff = playerState.angle - playerState.trailerAngle;
-    while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
-    while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
+    // Šasija
+    const chassis = new THREE.Mesh(
+        new THREE.BoxGeometry(2.4, 0.6, 7.5),
+        new THREE.MeshStandardMaterial({ color: 0x1a1a1a })
+    );
+    chassis.position.y = 0.8;
+    truck.add(chassis);
 
-    const followRate = Math.min(1, (Math.abs(playerState.speed) * 0.08 + 0.5) * dt * 2.4);
-    playerState.trailerAngle += angleDiff * followRate;
+    // Kabīne
+    const cab = new THREE.Mesh(
+        new THREE.BoxGeometry(2.5, 2.6, 2.6),
+        new THREE.MeshStandardMaterial({ color: cabColor })
+    );
+    cab.position.set(0, 2.2, -2.0);
+    truck.add(cab);
 
-    myTrailer.group.position.set(hitchX, 0, hitchZ);
-    myTrailer.group.rotation.y = playerState.trailerAngle;
+    // Vējstikls
+    const glass = new THREE.Mesh(
+        new THREE.BoxGeometry(2.3, 1.0, 0.1),
+        new THREE.MeshStandardMaterial({ color: 0x112233 })
+    );
+    glass.position.set(0, 2.5, -3.31);
+    truck.add(glass);
+
+    // Piekabe (Puspiekabe)
+    const trailer = new THREE.Mesh(
+        new THREE.BoxGeometry(2.55, 2.9, 10.5),
+        new THREE.MeshStandardMaterial({ color: 0xeeeeee })
+    );
+    trailer.position.set(0, 2.5, 4.8);
+    truck.add(trailer);
+
+    // Riteņi
+    const wheelGeo = new THREE.CylinderGeometry(0.55, 0.55, 0.4, 16);
+    wheelGeo.rotateZ(Math.PI / 2);
+    const wheelMat = new THREE.MeshStandardMaterial({ color: 0x111111 });
+
+    const wheelPositions = [
+        [-1.2, 0.55, -2.4], [1.2, 0.55, -2.4],
+        [-1.2, 0.55, 1.5],  [1.2, 0.55, 1.5],
+        [-1.2, 0.55, 7.5],  [1.2, 0.55, 7.5],
+        [-1.2, 0.55, 8.8],  [1.2, 0.55, 8.8]
+    ];
+    wheelPositions.forEach(pos => {
+        const w = new THREE.Mesh(wheelGeo, wheelMat);
+        w.position.set(...pos);
+        truck.add(w);
+    });
+
+    return truck;
 }
 
-let blinkTimer = 0;
-let blinkPhase = false;
-let currentContextAction = null;
+const myTruck = createTruckMesh(0xe65100);
+scene.add(myTruck);
+
+/**
+ * 3. FIZIKA, PĀRNESUMKĀRBA UN VADĪBA
+ */
+const keys = {};
+window.addEventListener('keydown', e => {
+    keys[e.code] = true;
+    if (e.code === 'KeyC') cameraMode = (cameraMode + 1) % 3;
+});
+window.addEventListener('keyup', e => keys[e.code] = false);
+
+let velocity = 0; // m/s
+let steering = 0;
+const maxSpeed = 27.7; // ~100 km/h
+const maxReverse = -8.0;
 
 function updatePhysics(dt) {
-    if (!playerState.started) return;
-
-    const spec = TRUCK_SPECS[playerState.model] || TRUCK_SPECS.scania;
-    const throttle = keys["w"] || keys["arrowup"];
-    const brake = keys["s"] || keys["arrowdown"];
-    const handbrake = keys[" "];
-    const left = keys["a"] || keys["arrowleft"];
-    const right = keys["d"] || keys["arrowright"];
-
-    const maxSpeed = spec.maxSpeed + (playerState.engineLevel - 1) * 11;
-    const accel = (spec.accel + (playerState.engineLevel - 1) * 4) * (playerState.trailerAttached ? 0.84 : 1.0);
-
-    if (handbrake) {
-        playerState.speed *= Math.pow(0.06, dt);
-        if (Math.abs(playerState.speed) < 0.4) playerState.speed = 0;
-    } else if (playerState.fuel > 0) {
-        if (throttle) {
-            playerState.speed += accel * dt;
-        } else if (brake) {
-            if (playerState.speed > 1.2) playerState.speed -= 56 * dt;
-            else playerState.speed -= accel * 0.65 * dt;
+    if (playerData.fuel <= 0) {
+        velocity *= 0.98;
+    } else {
+        if (keys['KeyW'] || keys['ArrowUp']) {
+            velocity += 6.5 * dt;
+            playerData.fuel = Math.max(0, playerData.fuel - 0.12 * dt);
+        } else if (keys['KeyS'] || keys['ArrowDown']) {
+            velocity -= 9.0 * dt;
         } else {
-            playerState.speed *= Math.pow(0.55, dt);
-            if (Math.abs(playerState.speed) < 0.25) playerState.speed = 0;
+            velocity *= 0.992; // Inerce
         }
+    }
+
+    if (keys['Space']) {
+        velocity *= 0.90; // Rokas bremze / spēcīga bremzēšana
+    }
+
+    velocity = Math.max(maxReverse, Math.min(maxSpeed, velocity));
+    if (Math.abs(velocity) < 0.05 && !keys['KeyW'] && !keys['KeyS']) velocity = 0;
+
+    // Stūrēšana
+    const turnSpeed = 1.4;
+    if (keys['KeyA'] || keys['ArrowLeft']) {
+        steering = Math.min(0.6, steering + turnSpeed * dt);
+    } else if (keys['KeyD'] || keys['ArrowRight']) {
+        steering = Math.max(-0.6, steering - turnSpeed * dt);
     } else {
-        playerState.speed *= Math.pow(0.3, dt);
+        steering *= 0.85;
     }
 
-    playerState.speed = Math.max(-30, Math.min(maxSpeed, playerState.speed));
-
-    // Pārnesumi (R, N, 1..12) un RPM aprēķins
-    const absSpd = Math.abs(playerState.speed);
-    if (playerState.speed < -0.5) {
-        playerState.gear = -1;
-        playerState.rpm = 750 + (absSpd / 30) * 1400;
-    } else if (absSpd < 0.4) {
-        playerState.gear = 0;
-        playerState.rpm = throttle ? 1350 : 650;
-    } else {
-        playerState.gear = Math.min(12, Math.max(1, Math.ceil((absSpd / maxSpeed) * 12)));
-        const gearSpan = maxSpeed / 12;
-        const inGearRatio = (absSpd % gearSpan) / gearSpan;
-        playerState.rpm = Math.round(950 + inGearRatio * 1250);
-    }
-    updateEngineSound();
-
-    // Stūrēšana & Priekšējo riteņu + 3D kabīnes stūres rotācija
-    const targetSteer = (left ? 1 : 0) - (right ? 1 : 0);
-    playerState.steerAngle += (targetSteer * 1.85 - playerState.steerAngle) * Math.min(1, dt * 8.5);
-
-    if (myTruck.steeringWheel) {
-        myTruck.steeringWheel.rotation.z = playerState.steerAngle * 1.4;
-    }
-    myTruck.frontWheels.forEach(w => { w.rotation.y = playerState.steerAngle * 0.35; });
-
-    if (absSpd > 0.3) {
-        const dir = playerState.speed >= 0 ? 1 : -1;
-        const turnFactor = Math.min(1, absSpd / 16);
-        playerState.angle += playerState.steerAngle * turnFactor * dir * 1.08 * dt;
+    if (Math.abs(velocity) > 0.1) {
+        const dir = velocity >= 0 ? 1 : -1;
+        myTruck.rotation.y += steering * (Math.abs(velocity) / 15) * dt * dir;
     }
 
-    // Pozīcijas maiņa
-    const moveUnits = (playerState.speed * 0.52) * dt;
-    playerState.x -= Math.sin(playerState.angle) * moveUnits;
-    playerState.z -= Math.cos(playerState.angle) * moveUnits;
-    playerState.x = Math.max(-WORLD_HALF + 80, Math.min(WORLD_HALF - 80, playerState.x));
-    playerState.z = Math.max(-WORLD_HALF + 80, Math.min(WORLD_HALF - 80, playerState.z));
+    myTruck.position.x -= Math.sin(myTruck.rotation.y) * velocity * dt;
+    myTruck.position.z -= Math.cos(myTruck.rotation.y) * velocity * dt;
 
-    myTruck.group.position.set(playerState.x, 0, playerState.z);
-    myTruck.group.rotation.y = playerState.angle;
-    updateTrailerTransform(dt);
+    // Datu atjaunošana
+    const kmh = Math.abs(velocity * 3.6);
+    playerData.speed = kmh;
+    playerData.x = myTruck.position.x;
+    playerData.z = myTruck.position.z;
+    playerData.rotY = myTruck.rotation.y;
+    playerData.odometer += (kmh / 3600) * dt;
 
-    // Degvielas & Enerģijas patēriņš
-    if (absSpd > 1 && playerState.fuel > 0) {
-        const econ = (1 - (playerState.fuelLevel - 1) * 0.15) * spec.fuelRate;
-        playerState.fuel = Math.max(0, playerState.fuel - absSpd * 0.0022 * econ * dt);
-        playerState.energy = Math.max(0, playerState.energy - 0.16 * dt);
-    }
-    document.getElementById("fatigue-overlay").style.opacity = playerState.energy < 22 ? ((22 - playerState.energy) / 22) * 0.78 : 0;
-
-    // Laiks un Lietus animācija
-    gameMinutes = (gameMinutes + dt * 2.5) % (24 * 60);
-    if (rainPoints.visible) {
-        rainPoints.position.set(playerState.x, 0, playerState.z);
-        const posArr = rainGeo.attributes.position.array;
-        for (let i = 0; i < rainCount; i++) {
-            posArr[i * 3 + 1] -= 42 * dt;
-            if (posArr[i * 3 + 1] < 0) posArr[i * 3 + 1] = 38;
-        }
-        rainGeo.attributes.position.needsUpdate = true;
-
-        // Logu tīrītāji kabīnē
-        if (myTruck.wiperL && myTruck.wiperR) {
-            const wAng = Math.sin(performance.now() * 0.006) * 0.65;
-            myTruck.wiperL.rotation.z = wAng;
-            myTruck.wiperR.rotation.z = wAng;
-        }
+    // Pārnesumi un RPM simulācija
+    let gear = "N";
+    let rpm = 800;
+    if (velocity < -0.1) {
+        gear = "R";
+        rpm = 900 + Math.abs(kmh) * 50;
+    } else if (velocity > 0.1) {
+        const gNum = Math.min(12, Math.floor(kmh / 8.5) + 1);
+        gear = "D" + gNum;
+        rpm = 950 + ((kmh % 8.5) / 8.5) * 1150;
     }
 
-    // Vēja ģeneratoru rotācija
-    windTurbineRotors.forEach(r => { r.rotation.z += 1.4 * dt; });
+    // HUD atjaunošana
+    document.getElementById('hud-speed').innerText = Math.round(kmh) + " km/h";
+    document.getElementById('hud-gear').innerText = gear;
+    document.getElementById('hud-rpm').innerText = Math.round(rpm);
+    document.getElementById('rpm-bar').style.width = Math.min(100, (rpm / 2200) * 100) + "%";
+    document.getElementById('hud-fuel').innerText = playerData.fuel.toFixed(1) + "%";
+    document.getElementById('fuel-bar').style.width = playerData.fuel + "%";
+    document.getElementById('hud-odometer').innerText = playerData.odometer.toFixed(2) + " km";
+    document.getElementById('hud-money').innerText = "€" + Math.round(playerData.money);
+    document.getElementById('hud-level').innerText = playerData.level;
 
-    // Pagriezienu un bākuguņu mirgošana
-    blinkTimer += dt;
-    if (blinkTimer >= 0.42) {
-        blinkTimer = 0;
-        blinkPhase = !blinkPhase;
-        const leftActive = playerState.blinkerLeft || playerState.hazardsOn;
-        const rightActive = playerState.blinkerRight || playerState.hazardsOn;
-        if ((leftActive || rightActive) && blinkPhase) playBlinkerClick(true);
-
-        myTruck.blinkLMat.color.setHex(leftActive && blinkPhase ? 0xf59e0b : 0x451a03);
-        myTruck.blinkRMat.color.setHex(rightActive && blinkPhase ? 0xf59e0b : 0x451a03);
-        document.getElementById("ind-left").className = leftActive && blinkPhase ? "text-amber-400" : "text-slate-600";
-        document.getElementById("ind-right").className = rightActive && blinkPhase ? "text-amber-400" : "text-slate-600";
-
-        myTruck.beaconMat.color.setHex(playerState.beaconsOn && blinkPhase ? 0xfacc15 : 0x78350f);
-    }
-
-    // Maksas vārti (Toll Booths)
-    tollGates.forEach(tg => {
-        if (tg.paidCooldown > 0) tg.paidCooldown -= dt;
-        const d = Math.hypot(playerState.x - tg.x, playerState.z - tg.z);
-        if (d < 16) {
-            tg.bar.rotation.z = Math.min(Math.PI / 2.2, tg.bar.rotation.z + 3 * dt);
-            if (tg.paidCooldown <= 0) {
-                tg.paidCooldown = 25;
-                playerState.money = Math.max(0, playerState.money - tg.fee);
-                saveProfile();
-                showToast(`🚧 ${tg.name}: samaksāts ceļa nodoklis €${tg.fee}`, "info");
-            }
-        } else {
-            tg.bar.rotation.z = Math.max(0, tg.bar.rotation.z - 2 * dt);
-        }
-    });
-
-    // Konteksta zonas pārbaude (DUS, Atpūta, Svaru kontrole)
-    checkContextZones();
-
-    // Pilsētas iebraukšanas noteikšana
-    let nearestCity = null;
-    let minCityDist = Infinity;
-    CITIES.forEach(c => {
-        const d = Math.hypot(playerState.x - c.x, playerState.z - c.z);
-        if (d < minCityDist) { minCityDist = d; nearestCity = c; }
-    });
-    if (nearestCity && minCityDist < 95 && playerState.currentCityId !== nearestCity.id) {
-        playerState.currentCityId = nearestCity.id;
-        showCityBanner(nearestCity);
-    }
-
-    // Aktīvās kravas pārbaude
-    if (playerState.activeJob) {
-        const job = playerState.activeJob;
-        const target = job.stage === "pickup" ? job.fromCity : job.toCity;
-        targetBeacon.visible = true;
-        targetBeacon.position.set(target.x, 70, target.z);
-        targetBeacon.material.color.setHex(job.stage === "pickup" ? 0x38bdf8 : 0x10b981);
-
-        const dist = Math.hypot(playerState.x - target.x, playerState.z - target.z);
-        if (dist < 22 && absSpd < 16) {
-            if (job.stage === "pickup") {
-                job.stage = "deliver";
-                coupleTrailer(true);
-                playSuccessSound();
-                showToast(`Piekabe piekabināta! Dodies uz ${job.toCity.name} (${job.toCity.country})!`, "success");
-            } else if (playerState.trailerAttached) {
-                playerState.money += job.reward;
-                playerState.xp += job.xp;
-                coupleTrailer(false);
-                targetBeacon.visible = false;
-                playSuccessSound();
-                saveProfile();
-                showToast(`🎉 Krava piegādāta pilsētā ${job.toCity.name}! +€${job.reward} un +${job.xp} XP!`, "success");
-                playerState.activeJob = null;
-            }
-        }
-    } else {
-        targetBeacon.visible = false;
-    }
-
-    // Citu tiešsaistes spēlētāju interpolācija
-    Object.values(remotePlayers).forEach(rp => {
-        rp.truck.group.position.x += (rp.tx - rp.truck.group.position.x) * Math.min(1, dt * 10);
-        rp.truck.group.position.z += (rp.tz - rp.truck.group.position.z) * Math.min(1, dt * 10);
-
-        let dAng = rp.tang - rp.truck.group.rotation.y;
-        while (dAng < -Math.PI) dAng += Math.PI * 2;
-        while (dAng > Math.PI) dAng -= Math.PI * 2;
-        rp.truck.group.rotation.y += dAng * Math.min(1, dt * 10);
-
-        if (rp.trailer.group.visible) {
-            const hx = rp.truck.group.position.x + Math.sin(rp.truck.group.rotation.y) * 2.1;
-            const hz = rp.truck.group.position.z + Math.cos(rp.truck.group.rotation.y) * 2.1;
-            rp.trailer.group.position.set(hx, 0, hz);
-            rp.trailer.group.rotation.y = rp.ttrAng;
-        }
-    });
+    checkJobCompletion();
 }
 
-function checkContextZones() {
-    const bar = document.getElementById("context-action-bar");
-    const btn = document.getElementById("context-action-btn");
+/**
+ * 4. KRAVU UN MARŠRUTU SISTĒMA
+ */
+const destinations = [
+    { name: "Berlīne (Loģistikas centrs)", x: 400, z: -400, reward: 2450, xp: 350 },
+    { name: "Varšava (Osta)", x: 0, z: -800, reward: 1850, xp: 250 },
+    { name: "Prāga (Rūpnīca)", x: -450, z: 350, reward: 2100, xp: 300 },
+    { name: "Viļņa (Terminālis)", x: 400, z: 300, reward: 1400, xp: 180 }
+];
 
-    for (const gs of GAS_STATIONS) {
-        if (Math.hypot(playerState.x - gs.x, playerState.z - gs.z) < 20) {
-            bar.classList.remove("hidden");
-            btn.textContent = `⛽ Uzpildīt DUS (${gs.name}) — €60`;
-            currentContextAction = () => {
-                if (playerState.fuel > 98) return showToast("Bāka jau ir pilna!", "info");
-                if (playerState.money < 60) return showToast("Nepietiek naudas (€60)!", "error");
-                playerState.money -= 60; playerState.fuel = 100;
-                playSuccessSound(); saveProfile();
-                showToast(`Bāka pilna (${gs.name})!`, "success");
-            };
-            return;
-        }
-    }
+document.getElementById('take-job-btn').addEventListener('click', () => {
+    if (activeJob) return;
+    const dest = destinations[Math.floor(Math.random() * destinations.length)];
+    activeJob = dest;
 
-    for (const rs of REST_STOPS) {
-        if (Math.hypot(playerState.x - rs.x, playerState.z - rs.z) < 22) {
-            bar.classList.remove("hidden");
-            btn.textContent = `☕ Atpūsties (${rs.name}) — Atjaunot enerģiju`;
-            currentContextAction = () => {
-                playerState.energy = 100;
-                gameMinutes = (gameMinutes + 8 * 60) % (24 * 60);
-                playSuccessSound();
-                showToast("Šoferis izgulējies! Enerģija 100%, pagājušas 8 stundas.", "success");
-            };
-            return;
-        }
-    }
+    // Izveido galamērķa marķieri 3D pasaulē
+    const markerGeo = new THREE.CylinderGeometry(6, 6, 40, 16);
+    const markerMat = new THREE.MeshBasicMaterial({ color: 0x00ff00, transparent: true, opacity: 0.4 });
+    targetMarker = new THREE.Mesh(markerGeo, markerMat);
+    targetMarker.position.set(dest.x, 20, dest.z);
+    scene.add(targetMarker);
 
-    for (const ws of WEIGH_STATIONS) {
-        if (Math.hypot(playerState.x - ws.x, playerState.z - ws.z) < 18 && Math.abs(playerState.speed) < 10) {
-            bar.classList.remove("hidden");
-            btn.textContent = `⚖️ Veikt Svaru Kontroli (+75 XP)`;
-            currentContextAction = () => {
-                if (ws.checked) return showToast("Šajā maiņā svēršana jau veikta!", "info");
-                ws.checked = true;
-                playerState.xp += 75;
-                playSuccessSound(); saveProfile();
-                showToast("Svaru kontrole izieta veiksmīgi! +75 XP bonuss!", "success");
-            };
-            return;
-        }
-    }
-
-    bar.classList.add("hidden");
-    currentContextAction = null;
-}
-
-document.getElementById("context-action-btn").addEventListener("click", () => {
-    if (currentContextAction) currentContextAction();
+    document.getElementById('take-job-btn').disabled = true;
+    document.getElementById('take-job-btn').innerText = "Krava ceļā...";
 });
 
-// 14. KAMERAS REŽĪMI UN 2D VĀRDU BIRKAS
+document.getElementById('refuel-btn').addEventListener('click', () => {
+    if (playerData.money >= 150 && playerData.fuel < 99) {
+        playerData.money -= 150;
+        playerData.fuel = 100;
+        saveProfilePermanent();
+    }
+});
+
+function checkJobCompletion() {
+    if (!activeJob) return;
+    const dx = activeJob.x - myTruck.position.x;
+    const dz = activeJob.z - myTruck.position.z;
+    const dist = Math.sqrt(dx * dx + dz * dz);
+
+    document.getElementById('job-info').innerHTML = `
+        Galamērķis: <b>${activeJob.name}</b><br>
+        Atlikušais attālums: <b style="color:#ffa500">${Math.round(dist)} m</b><br>
+        Atlīdzība: <b>€${activeJob.reward}</b>
+    `;
+
+    if (dist < 10 && Math.abs(velocity) < 1) {
+        playerData.money += activeJob.reward;
+        playerData.xp += activeJob.xp;
+        playerData.level = Math.floor(playerData.xp / 1000) + 1;
+        
+        scene.remove(targetMarker);
+        targetMarker = null;
+        activeJob = null;
+
+        document.getElementById('job-info').innerHTML = `<span style="color:#4cd137">Krava veiksmīgi piegādāta! Saņemta samaksa.</span>`;
+        document.getElementById('take-job-btn').disabled = false;
+        document.getElementById('take-job-btn').innerText = "Pieņemt jaunu kravu";
+        saveProfilePermanent();
+    }
+}
+
+/**
+ * 5. KAMERA UN SPĒLES CIKLS
+ */
 function updateCamera() {
-    const px = playerState.x;
-    const pz = playerState.z;
-    const ang = playerState.angle;
-
-    if (playerState.cameraMode === 0) {
-        // Sekojošā kamera ar peles rotāciju
-        const totalAng = ang + camOrbitYaw;
-        const dist = 18.5;
-        const targetPos = new THREE.Vector3(px + Math.sin(totalAng) * dist, 8.8, pz + Math.cos(totalAng) * dist);
-        camera.position.lerp(targetPos, 0.16);
-        camera.lookAt(px - Math.sin(ang) * 9, 2.5, pz - Math.cos(ang) * 9);
-    } else if (playerState.cameraMode === 1) {
-        // 3D Kabīnes Interjera Kamera (Šofera sēdeklis pa kreisi!)
-        const seatOffsetSide = -0.58;
-        const seatOffsetFwd = -1.75;
-        const cx = px + Math.cos(ang) * seatOffsetSide + Math.sin(ang) * (-seatOffsetFwd);
-        const cz = pz - Math.sin(ang) * seatOffsetSide + Math.cos(ang) * (-seatOffsetFwd);
-        camera.position.set(cx, 3.05, cz);
-        const lookAng = ang + camOrbitYaw * 0.6;
-        camera.lookAt(cx - Math.sin(lookAng) * 28, 2.75, cz - Math.cos(lookAng) * 28);
-    } else if (playerState.cameraMode === 2) {
-        // Motora pārsega kamera
-        camera.position.set(px - Math.sin(ang) * 3.1, 2.6, pz - Math.cos(ang) * 3.1);
-        camera.lookAt(px - Math.sin(ang) * 35, 2.3, pz - Math.cos(ang) * 35);
+    if (cameraMode === 0) {
+        // Trešās personas kamera
+        const offset = new THREE.Vector3(0, 6.5, 16);
+        offset.applyAxisAngle(new THREE.Vector3(0, 1, 0), myTruck.rotation.y);
+        camera.position.lerp(myTruck.position.clone().add(offset), 0.15);
+        camera.lookAt(myTruck.position.clone().add(new THREE.Vector3(0, 2, 0)));
+    } else if (cameraMode === 1) {
+        // Kabīnes skats
+        const cabOffset = new THREE.Vector3(-0.6, 2.7, -2.5);
+        cabOffset.applyAxisAngle(new THREE.Vector3(0, 1, 0), myTruck.rotation.y);
+        camera.position.copy(myTruck.position).add(cabOffset);
+        
+        const lookOffset = new THREE.Vector3(-0.6, 2.5, -20);
+        lookOffset.applyAxisAngle(new THREE.Vector3(0, 1, 0), myTruck.rotation.y);
+        camera.lookAt(myTruck.position.clone().add(lookOffset));
     } else {
-        // Drona / Putna lidojuma kamera
-        camera.position.set(px, 58, pz + 32);
-        camera.lookAt(px, 0, pz - 6);
+        // GPS augšskats
+        camera.position.set(myTruck.position.x, 60, myTruck.position.z + 25);
+        camera.lookAt(myTruck.position);
     }
-
-    const sp = Math.abs(playerState.speed);
-    window._spMax = Math.max(window._spMax || 1, sp);
-    const sn = Math.min(1, sp / window._spMax);
-    camera.fov += ((62 + sn * 16) - camera.fov) * 0.08;
-    camera.updateProjectionMatrix();
-    { const fx = document.getElementById('speedfx'); if (fx) fx.style.opacity = Math.max(0, sn - 0.6) * 1.8; }
-    if (sn > 0.5) { const k = (sn - 0.5) * 0.12; camera.position.x += (Math.random() - 0.5) * k; camera.position.y += (Math.random() - 0.5) * k; }
-    sunLight.position.set(px + 120, 220, pz + 100);
-    sunLight.target.position.set(px, 0, pz);
-    sunLight.target.updateMatrixWorld();
 }
 
-function updateNametags() {
-    const hw = window.innerWidth / 2;
-    const hh = window.innerHeight / 2;
-    Object.values(remotePlayers).forEach(rp => {
-        const p = rp.truck.group.position.clone();
-        p.y += 5.4;
-        p.project(camera);
-        if (p.z > 1) {
-            rp.tag.style.opacity = "0";
-        } else {
-            rp.tag.style.left = `${p.x * hw + hw}px`;
-            rp.tag.style.top = `${-p.y * hh + hh}px`;
-            rp.tag.style.opacity = "1";
-        }
-    });
+let lastTime = performance.now();
+function animate(now) {
+    requestAnimationFrame(animate);
+    const dt = Math.min(0.1, (now - lastTime) / 1000);
+    lastTime = now;
+
+    updatePhysics(dt);
+    updateCamera();
+    renderer.render(scene, camera);
 }
 
-// 15. HUD, MINIKARTE UN PILNEKRĀNA INTERAKTĪVĀ EIROPAS KARTE [M]
-const minimapCanvas = document.getElementById("minimap-canvas");
-const mCtx = minimapCanvas.getContext("2d");
+// Spēles palaišana
+document.getElementById('start-btn').addEventListener('click', async () => {
+    const inputName = document.getElementById('driver-name').value.trim() || "Šoferis_" + Math.floor(Math.random()*999);
+    await loadOrCreateProfile(inputName);
+    document.getElementById('hud-name').innerText = playerData.name;
+    document.getElementById('login-modal').style.display = 'none';
 
-function updateHUD() {
-    document.getElementById("hud-money").textContent = `€ ${playerState.money.toLocaleString()}`;
-    const lvl = Math.floor(playerState.xp / 500) + 1;
-    document.getElementById("hud-xp").textContent = `${lvl}. līm. (${playerState.xp} XP)`;
-
-    const hh = String(Math.floor(gameMinutes / 60)).padStart(2, "0");
-    const mm = String(Math.floor(gameMinutes % 60)).padStart(2, "0");
-    document.getElementById("hud-clock").textContent = `${hh}:${mm}`;
-
-    document.getElementById("hud-speed").textContent = Math.round(Math.abs(playerState.speed));
-    document.getElementById("hud-gear").textContent = playerState.gear === -1 ? "R" : (playerState.gear === 0 ? "N" : playerState.gear);
-    document.getElementById("hud-rpm").textContent = `${playerState.rpm} RPM`;
-
-    const setBar = (textId, barId, val, lowColor, normalColor) => {
-        const pct = Math.round(val);
-        document.getElementById(textId).textContent = `${pct}%`;
-        const bar = document.getElementById(barId);
-        bar.style.width = `${pct}%`;
-        bar.className = `h-full transition-all duration-200 ${pct < 22 ? lowColor : normalColor}`;
-    };
-    setBar("hud-fuel-text", "hud-fuel-bar", playerState.fuel, "bg-rose-500", "bg-emerald-400");
-    setBar("hud-hp-text", "hud-hp-bar", playerState.truckHp, "bg-rose-500", "bg-sky-400");
-    setBar("hud-energy-text", "hud-energy-bar", playerState.energy, "bg-rose-500", "bg-amber-400");
-
-    const curCity = cityMap[playerState.currentCityId];
-    if (curCity) document.getElementById("minimap-city-label").textContent = curCity.name;
-
-    // Route Advisor
-    const badge = document.getElementById("cargo-stage-badge");
-    const title = document.getElementById("cargo-title");
-    const distEl = document.getElementById("cargo-distance");
-    const hpRow = document.getElementById("cargo-health-row");
-
-    if (playerState.activeJob) {
-        const j = playerState.activeJob;
-        const target = j.stage === "pickup" ? j.fromCity : j.toCity;
-        const km = Math.round(Math.hypot(playerState.x - target.x, playerState.z - target.z) * 0.55);
-        badge.textContent = j.stage === "pickup" ? "IEKRAUŠANAS PUNKTS" : "PIEGĀDES MARŠRUTS";
-        badge.className = `text-[9px] uppercase tracking-wider font-black ${j.stage === "pickup" ? "text-sky-400" : "text-emerald-400"}`;
-        title.textContent = j.stage === "pickup" ? `Dodies uz ${target.name} pēc piekabes` : `${j.cargoName} ➔ ${target.name}`;
-        distEl.textContent = `${km} km`;
-        hpRow.classList.remove("hidden");
-        document.getElementById("hud-cargo-hp").textContent = `${j.cargoHp}%`;
-        document.getElementById("hud-cargo-pay").textContent = `€${j.reward.toLocaleString()}`;
-    } else if (playerState.customWaypoint) {
-        const wp = playerState.customWaypoint;
-        const km = Math.round(Math.hypot(playerState.x - wp.x, playerState.z - wp.z) * 0.55);
-        badge.textContent = "BRĪVAIS GPS MARŠRUTS";
-        title.textContent = `Virziens: ${wp.name} (${wp.country})`;
-        distEl.textContent = `${km} km`;
-        hpRow.classList.add("hidden");
-    } else {
-        badge.textContent = "NAV AKTĪVAS KRAVAS";
-        badge.className = "text-[9px] uppercase tracking-wider font-black text-amber-400";
-        title.textContent = 'Atver "Kravu biržu" [J] vai karti [M]!';
-        distEl.textContent = "-- km";
-        hpRow.classList.add("hidden");
-    }
-
-    drawMinimap();
-}
-
-function drawMinimap() {
-    const w = minimapCanvas.width, h = minimapCanvas.height;
-    mCtx.fillStyle = "#060b19";
-    mCtx.fillRect(0, 0, w, h);
-
-    mCtx.save();
-    mCtx.translate(w / 2, h / 2);
-    mCtx.rotate(playerState.angle);
-    const scale = 0.045;
-
-    // Šosejas
-    mCtx.strokeStyle = "#334155";
-    mCtx.lineWidth = 3;
-    ROADS.forEach(([id1, id2]) => {
-        const c1 = cityMap[id1], c2 = cityMap[id2];
-        mCtx.beginPath();
-        mCtx.moveTo((c1.x - playerState.x) * scale, (c1.z - playerState.z) * scale);
-        mCtx.lineTo((c2.x - playerState.x) * scale, (c2.z - playerState.z) * scale);
-        mCtx.stroke();
-    });
-
-    // GPS līnija
-    const navTarget = playerState.activeJob
-        ? (playerState.activeJob.stage === "pickup" ? playerState.activeJob.fromCity : playerState.activeJob.toCity)
-        : playerState.customWaypoint;
-
-    if (navTarget) {
-        mCtx.strokeStyle = "#facc15";
-        mCtx.lineWidth = 2.5;
-        mCtx.setLineDash([4, 3]);
-        mCtx.beginPath();
-        mCtx.moveTo(0, 0);
-        mCtx.lineTo((navTarget.x - playerState.x) * scale, (navTarget.z - playerState.z) * scale);
-        mCtx.stroke();
-        mCtx.setLineDash([]);
-    }
-
-    // DUS
-    GAS_STATIONS.forEach(gs => {
-        mCtx.fillStyle = "#10b981";
-        mCtx.fillRect((gs.x - playerState.x) * scale - 2, (gs.z - playerState.z) * scale - 2, 4, 4);
-    });
-
-    // Pilsētas
-    CITIES.forEach(c => {
-        mCtx.fillStyle = c.color;
-        mCtx.beginPath();
-        mCtx.arc((c.x - playerState.x) * scale, (c.z - playerState.z) * scale, 4, 0, Math.PI * 2);
-        mCtx.fill();
-    });
-
-    // Tiešsaistes šoferi
-    Object.values(remotePlayers).forEach(rp => {
-        mCtx.fillStyle = "#38bdf8";
-        mCtx.beginPath();
-        mCtx.arc((rp.tx - playerState.x) * scale, (rp.tz - playerState.z) * scale, 3.5, 0, Math.PI * 2);
-        mCtx.fill();
-    });
-
-    mCtx.restore();
-
-    // Spēlētāja bultiņa
-    mCtx.fillStyle = "#ffffff";
-    mCtx.beginPath();
-    mCtx.moveTo(w / 2, h / 2 - 6);
-    mCtx.lineTo(w / 2 + 4.5, h / 2 + 5);
-    mCtx.lineTo(w / 2, h / 2 + 2.5);
-    mCtx.lineTo(w / 2 - 4.5, h / 2 + 5);
-    mCtx.closePath();
-    mCtx.fill();
-}
-
-// Pilnekrāna interaktīvā karte [M]
-const fullmapCanvas = document.getElementById("fullmap-canvas");
-const fCtx = fullmapCanvas.getContext("2d");
-
-function drawFullWorldMap() {
-    const rect = fullmapCanvas.getBoundingClientRect();
-    fullmapCanvas.width = rect.width || 800;
-    fullmapCanvas.height = rect.height || 550;
-    const w = fullmapCanvas.width, h = fullmapCanvas.height;
-
-    fCtx.fillStyle = "#060d1c";
-    fCtx.fillRect(0, 0, w, h);
-
-    // Jūras fons Ziemeļrietumos
-    const mapX = (wx) => ((wx + WORLD_HALF) / (WORLD_HALF * 2)) * (w - 80) + 40;
-    const mapY = (wz) => ((wz + WORLD_HALF) / (WORLD_HALF * 2)) * (h - 70) + 35;
-
-    fCtx.fillStyle = "rgba(3, 105, 161, 0.25)";
-    fCtx.fillRect(0, 0, mapX(-800), mapY(-200));
-
-    // Maģistrāles
-    fCtx.strokeStyle = "#334155";
-    fCtx.lineWidth = 3;
-    ROADS.forEach(([id1, id2]) => {
-        const c1 = cityMap[id1], c2 = cityMap[id2];
-        fCtx.beginPath();
-        fCtx.moveTo(mapX(c1.x), mapY(c1.z));
-        fCtx.lineTo(mapX(c2.x), mapY(c2.z));
-        fCtx.stroke();
-    });
-
-    // GPS Maršruts
-    const navTarget = playerState.activeJob
-        ? (playerState.activeJob.stage === "pickup" ? playerState.activeJob.fromCity : playerState.activeJob.toCity)
-        : playerState.customWaypoint;
-    if (navTarget) {
-        fCtx.strokeStyle = "#facc15";
-        fCtx.lineWidth = 3;
-        fCtx.setLineDash([6, 4]);
-        fCtx.beginPath();
-        fCtx.moveTo(mapX(playerState.x), mapY(playerState.z));
-        fCtx.lineTo(mapX(navTarget.x), mapY(navTarget.z));
-        fCtx.stroke();
-        fCtx.setLineDash([]);
-    }
-
-    // DUS punkti
-    GAS_STATIONS.forEach(gs => {
-        fCtx.fillStyle = "#10b981";
-        fCtx.fillRect(mapX(gs.x) - 3, mapY(gs.z) - 3, 6, 6);
-    });
-
-    // 18 Pilsētas
-    fCtx.font = "bold 11px Inter, sans-serif";
-    CITIES.forEach(c => {
-        const cx = mapX(c.x), cy = mapY(c.z);
-        fCtx.fillStyle = c.color;
-        fCtx.beginPath();
-        fCtx.arc(cx, cy, 6, 0, Math.PI * 2);
-        fCtx.fill();
-        fCtx.strokeStyle = "#0f172a";
-        fCtx.lineWidth = 2;
-        fCtx.stroke();
-
-        fCtx.fillStyle = "#f8fafc";
-        fCtx.fillText(c.name, cx + 9, cy + 4);
-    });
-
-    // Tiešsaistes šoferi
-    Object.values(remotePlayers).forEach(rp => {
-        const rx = mapX(rp.tx), ry = mapY(rp.tz);
-        fCtx.fillStyle = "#38bdf8";
-        fCtx.beginPath();
-        fCtx.arc(rx, ry, 5, 0, Math.PI * 2);
-        fCtx.fill();
-    });
-
-    // Spēlētājs
-    const px = mapX(playerState.x), py = mapY(playerState.z);
-    fCtx.fillStyle = "#ffffff";
-    fCtx.beginPath();
-    fCtx.arc(px, py, 6.5, 0, Math.PI * 2);
-    fCtx.fill();
-    fCtx.fillStyle = "#facc15";
-    fCtx.fillText("TU", px - 8, py - 10);
-}
-
-fullmapCanvas.addEventListener("click", (e) => {
-    const rect = fullmapCanvas.getBoundingClientRect();
-    const clickX = e.clientX - rect.left;
-    const clickY = e.clientY - rect.top;
-    const w = fullmapCanvas.width, h = fullmapCanvas.height;
-
-    const mapX = (wx) => ((wx + WORLD_HALF) / (WORLD_HALF * 2)) * (w - 80) + 40;
-    const mapY = (wz) => ((wz + WORLD_HALF) / (WORLD_HALF * 2)) * (h - 70) + 35;
-
-    let clickedCity = null;
-    CITIES.forEach(c => {
-        if (Math.hypot(clickX - mapX(c.x), clickY - mapY(c.z)) < 18) clickedCity = c;
-    });
-
-    if (clickedCity) {
-        playerState.customWaypoint = clickedCity;
-        drawFullWorldMap();
-        showToast(`📍 GPS galamērķis uzstādīts: ${clickedCity.name} (${clickedCity.country})`, "success");
-    }
+    listenToOnlinePlayers();
+    setInterval(savePlayerToFirebase, 150); // Pozīcijas sinhronizācija reāllaikā
+    setInterval(saveProfilePermanent, 10000); // Progresa saglabāšana ik pēc 10 sek.
+    animate(performance.now());
 });
 
-// Loga izmēra maiņa
-window.addEventListener("resize", () => {
+window.addEventListener('resize', () => {
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(window.innerWidth, window.innerHeight);
 });
-
-// Galvenais spēles cikls
-let lastTime = performance.now();
-function gameLoop(now) {
-    requestAnimationFrame(gameLoop);
-    const dt = window._paused ? 0 : Math.min(0.05, (now - lastTime) / 1000);
-    perfTick(now); updateExhaust(dt);
-    lastTime = now;
-
-    const pulse = 1 + Math.sin(now * 0.004) * 0.08;
-    Object.values(cityRings).forEach(r => r.scale.set(pulse, pulse, 1));
-
-    skyDome.position.copy(camera.position);
-    clouds.forEach(c => { c.position.x += dt * 3; if (c.position.x > 1300 + camera.position.x) c.position.x -= 2600; c.material.opacity = currentWeatherIdx === 3 ? 0.95 : 0.8; });
-    seaMat.map.offset.x += dt * 0.0006; seaMat.map.offset.y += dt * 0.0004;
-    if (!window._lockSky) {
-        const t = gameMinutes / 1440, sa = (t - 0.25) * Math.PI * 2, el = Math.sin(sa);
-        const day = Math.max(0, Math.min(1, el * 2.2 + 0.25)), dusk = Math.max(0, 1 - Math.abs(el) * 3.2);
-        const hor = new THREE.Color(0x060b19).lerp(new THREE.Color(0x7dd3fc), day).lerp(new THREE.Color(0xf97316), dusk * 0.8);
-        const top = new THREE.Color(0x02040c).lerp(new THREE.Color(0x1d4ed8), day).lerp(new THREE.Color(0x6d28d9), dusk * 0.35);
-        setSky(hor, top, 1 - day); window._nightF = 1 - day;
-        scene.background.copy(hor); scene.fog.color.copy(hor);
-        skyUniforms.uSunDir.value.set(Math.cos(sa), el, 0.35).normalize();
-        hemiLight.intensity = 0.28 + day * 0.58; sunLight.intensity = 0.12 + day * 0.98;
-        sunLight.color.setHex(0xffffff).lerp(new THREE.Color(0xfdba74), dusk);
-    }
-    else window._nightF = currentWeatherIdx === 2 ? 1 : (currentWeatherIdx === 1 ? 0.35 : (currentWeatherIdx === 3 ? 0.25 : 0));
-    { const nf = window._nightF * 1.3; cityBldMats.forEach(m => m.emissiveIntensity = nf); }
-    updatePhysics(dt);
-    updateAITraffic(dt);
-    updateCamera();
-    updateNametags();
-    if (playerState.started) updateHUD();
-
-    renderer.render(scene, camera);
-}
-
-
-// ===== PROFESIONĀLIE SISTĒMU MODUĻI: veiktspēja, pauzes izvēlne, izplūdes dūmi, ātruma efekts =====
-const Q = { auto: true, level: 2, presets: [
-    { n: 'Zema', pr: 0.75, shadow: false, map: 1024 }, { n: 'Vidēja', pr: 1, shadow: true, map: 1024 },
-    { n: 'Augsta', pr: Math.min(devicePixelRatio, 1.5), shadow: true, map: 2048 }, { n: 'Ultra', pr: Math.min(devicePixelRatio, 2), shadow: true, map: 4096 } ] };
-function applyQuality(l) {
-    Q.level = l; const p = Q.presets[l];
-    renderer.setPixelRatio(p.pr); renderer.setSize(innerWidth, innerHeight);
-    renderer.shadowMap.enabled = p.shadow; sunLight.castShadow = p.shadow;
-    if (sunLight.shadow.mapSize.width !== p.map) { sunLight.shadow.mapSize.set(p.map, p.map); if (sunLight.shadow.map) { sunLight.shadow.map.dispose(); sunLight.shadow.map = null; } }
-    scene.traverse(o => { if (o.material) { const a = Array.isArray(o.material) ? o.material : [o.material]; a.forEach(m => m.needsUpdate = true); } });
-}
-const fpsEl = document.createElement('div');
-fpsEl.className = 'fixed left-2 bottom-2 z-20 text-[10px] font-mono-num text-slate-300 bg-slate-950/60 px-2 py-0.5 rounded pointer-events-none';
-document.body.appendChild(fpsEl);
-let _fN = 0, _fT = performance.now(), _lowS = 0, _hiS = 0;
-function perfTick(now) {
-    _fN++;
-    if (now - _fT < 1000) return;
-    const fps = Math.round(_fN * 1000 / (now - _fT)); _fN = 0; _fT = now;
-    fpsEl.textContent = fps + ' FPS • ' + Q.presets[Q.level].n + (Q.auto ? ' (auto)' : '');
-    if (!Q.auto) return;
-    _lowS = fps < 30 ? _lowS + 1 : 0; _hiS = fps > 57 ? _hiS + 1 : 0;
-    if (_lowS >= 3 && Q.level > 0) { applyQuality(Q.level - 1); _lowS = 0; }
-    else if (_hiS >= 10 && Q.level < 3) { applyQuality(Q.level + 1); _hiS = 0; }
-}
-applyQuality(2);
-
-// Ātruma līniju efekts
-const speedFx = document.createElement('div');
-speedFx.id = 'speedfx';
-speedFx.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:9;opacity:0;background:repeating-conic-gradient(from 0deg,rgba(255,255,255,.13) 0 .6deg,transparent .6deg 7deg);-webkit-mask-image:radial-gradient(circle,transparent 52%,#000 100%);mask-image:radial-gradient(circle,transparent 52%,#000 100%)';
-document.body.appendChild(speedFx);
-
-// Izplūdes dūmi
-const EXN = 90, exGeo = new THREE.BufferGeometry();
-const exPos = new Float32Array(EXN * 3).fill(-9999), exVel = new Float32Array(EXN * 3), exLife = new Float32Array(EXN);
-exGeo.setAttribute('position', new THREE.BufferAttribute(exPos, 3));
-const exPts = new THREE.Points(exGeo, new THREE.PointsMaterial({ map: cloudTex, color: 0x9ca3af, size: 3.2, transparent: true, opacity: 0.28, depthWrite: false, sizeAttenuation: true }));
-exPts.frustumCulled = false; scene.add(exPts);
-let _exI = 0, _exAcc = 0;
-function updateExhaust(dt) {
-    if (!playerState.started || dt === 0) return;
-    const a = playerState.angle, sn = Math.min(1, Math.abs(playerState.speed) / (window._spMax || 1));
-    _exAcc += dt * (8 + sn * 22);
-    while (_exAcc > 1) {
-        _exAcc--; const i = _exI++ % EXN;
-        exPos[i * 3] = playerState.x + Math.sin(a) * 1.2 + Math.cos(a) * 1.35;
-        exPos[i * 3 + 1] = 4.3;
-        exPos[i * 3 + 2] = playerState.z + Math.cos(a) * 1.2 - Math.sin(a) * 1.35;
-        exVel[i * 3] = (Math.random() - 0.5) * 0.6; exVel[i * 3 + 1] = 1.6 + Math.random(); exVel[i * 3 + 2] = (Math.random() - 0.5) * 0.6;
-        exLife[i] = 1.6;
-    }
-    for (let i = 0; i < EXN; i++) {
-        if (exLife[i] <= 0) { exPos[i * 3 + 1] = -9999; continue; }
-        exLife[i] -= dt;
-        exPos[i * 3] += exVel[i * 3] * dt; exPos[i * 3 + 1] += exVel[i * 3 + 1] * dt; exPos[i * 3 + 2] += exVel[i * 3 + 2] * dt;
-    }
-    exGeo.attributes.position.needsUpdate = true;
-}
-
-// Pauzes izvēlne (Esc)
-const pauseEl = document.createElement('div');
-pauseEl.className = 'hidden fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4';
-pauseEl.innerHTML = `<div class="glass-panel rounded-3xl p-6 w-full max-w-sm border border-sky-500/30">
-<div class="text-2xl font-black mb-1">⏸ Pauze</div><div class="text-xs text-slate-400 mb-4">Spēle ir apturēta (tiešsaistē citi spēlētāji turpina braukt)</div>
-<div class="text-[11px] font-bold uppercase tracking-wider text-sky-400 mb-1">Grafikas kvalitāte</div>
-<div id="q-btns" class="grid grid-cols-5 gap-1.5 mb-4"></div>
-<label class="flex items-center gap-2 text-sm mb-5"><input id="mute-chk" type="checkbox"> Izslēgt skaņu</label>
-<button id="resume-btn" class="btn-glow w-full py-3 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-black">Turpināt (Esc)</button></div>`;
-document.body.appendChild(pauseEl);
-const qb = pauseEl.querySelector('#q-btns');
-['Auto', ...Q.presets.map(p => p.n)].forEach((n, i) => {
-    const b = document.createElement('button'); b.textContent = n;
-    b.className = 'btn-glow text-[11px] font-bold py-2 rounded-lg bg-slate-800 border border-slate-600';
-    b.onclick = () => { if (i === 0) Q.auto = true; else { Q.auto = false; applyQuality(i - 1); } mark(); };
-    qb.appendChild(b);
-});
-function mark() { [...qb.children].forEach((b, i) => b.style.borderColor = (i === 0 ? Q.auto : (!Q.auto && Q.level === i - 1)) ? '#38bdf8' : ''); }
-mark();
-function setPause(p) { window._paused = p; pauseEl.classList.toggle('hidden', !p); if (p) mark(); }
-pauseEl.querySelector('#resume-btn').onclick = () => setPause(false);
-pauseEl.querySelector('#mute-chk').onchange = e => { audioMuted = e.target.checked; };
-addEventListener('keydown', e => { if (e.key === 'Escape' && playerState.started) setPause(!window._paused); });
-addEventListener('resize', () => applyQuality(Q.level));
-
-// ===== JAUNĀ KARTES SISTĒMA =====
-function _poly(ctx, P, fx, fy) { ctx.beginPath(); P.forEach(([x, z], i) => i ? ctx.lineTo(fx(x), fy(z)) : ctx.moveTo(fx(x), fy(z))); ctx.closePath(); }
-function _navTarget() { return playerState.activeJob ? (playerState.activeJob.stage === "pickup" ? playerState.activeJob.fromCity : playerState.activeJob.toCity) : playerState.customWaypoint; }
-
-function drawMinimap() {
-    const w = minimapCanvas.width, h = minimapCanvas.height, sc = 0.045, ang = playerState.angle;
-    const fx = x => (x - playerState.x) * sc, fy = z => (z - playerState.z) * sc;
-    mCtx.fillStyle = "#0e1f17"; mCtx.fillRect(0, 0, w, h);
-    mCtx.save(); mCtx.translate(w / 2, h / 2); mCtx.rotate(ang);
-    mCtx.fillStyle = "#0a3050"; mCtx.strokeStyle = "rgba(56,189,248,0.55)"; mCtx.lineWidth = 1.2;
-    SEA_POLYS.forEach(P => { _poly(mCtx, P, fx, fy); mCtx.fill(); mCtx.stroke(); });
-    mCtx.lineCap = "round";
-    [["#05080f", 5], ["#64748b", 2.6]].forEach(([col, lw]) => { mCtx.strokeStyle = col; mCtx.lineWidth = lw;
-        ROADS.forEach(([a, b]) => { const c1 = cityMap[a], c2 = cityMap[b]; mCtx.beginPath(); mCtx.moveTo(fx(c1.x), fy(c1.z)); mCtx.lineTo(fx(c2.x), fy(c2.z)); mCtx.stroke(); }); });
-    const nt = _navTarget();
-    if (nt) { mCtx.strokeStyle = "#facc15"; mCtx.lineWidth = 2.5; mCtx.setLineDash([5, 4]); mCtx.beginPath(); mCtx.moveTo(0, 0); mCtx.lineTo(fx(nt.x), fy(nt.z)); mCtx.stroke(); mCtx.setLineDash([]); }
-    GAS_STATIONS.forEach(gs => { mCtx.fillStyle = "#10b981"; mCtx.fillRect(fx(gs.x) - 2.5, fy(gs.z) - 2.5, 5, 5); });
-    mCtx.font = "bold 9px Inter, sans-serif"; mCtx.textAlign = "center";
-    CITIES.forEach(c => {
-        const cx = fx(c.x), cy = fy(c.z);
-        mCtx.fillStyle = c.color; mCtx.strokeStyle = "#020617"; mCtx.lineWidth = 2;
-        mCtx.beginPath(); mCtx.arc(cx, cy, 4.5, 0, 6.283); mCtx.stroke(); mCtx.fill();
-        if (Math.abs(cx) < w / 2 + 20 && Math.abs(cy) < h / 2 + 20) {
-            mCtx.save(); mCtx.translate(cx, cy); mCtx.rotate(-ang); mCtx.lineWidth = 3; mCtx.strokeStyle = "#020617"; mCtx.strokeText(c.name, 0, -8); mCtx.fillStyle = "#f1f5f9"; mCtx.fillText(c.name, 0, -8); mCtx.restore();
-        }
-    });
-    Object.values(remotePlayers).forEach(rp => { mCtx.fillStyle = "#38bdf8"; mCtx.strokeStyle = "#020617"; mCtx.lineWidth = 1.5; mCtx.beginPath(); mCtx.arc(fx(rp.tx), fy(rp.tz), 3.8, 0, 6.283); mCtx.stroke(); mCtx.fill(); });
-    mCtx.restore();
-    mCtx.strokeStyle = "rgba(148,163,184,0.18)"; mCtx.lineWidth = 1;
-    [w * 0.18, w * 0.34].forEach(r => { mCtx.beginPath(); mCtx.arc(w / 2, h / 2, r, 0, 6.283); mCtx.stroke(); });
-    mCtx.fillStyle = "#f8fafc"; mCtx.strokeStyle = "#0f172a"; mCtx.lineWidth = 1.5;
-    mCtx.beginPath(); mCtx.moveTo(w / 2, h / 2 - 7); mCtx.lineTo(w / 2 + 5, h / 2 + 6); mCtx.lineTo(w / 2, h / 2 + 3); mCtx.lineTo(w / 2 - 5, h / 2 + 6); mCtx.closePath(); mCtx.stroke(); mCtx.fill();
-    mCtx.fillStyle = "#ef4444"; mCtx.font = "bold 10px Inter, sans-serif"; mCtx.textAlign = "center";
-    mCtx.save(); mCtx.translate(w / 2, h / 2); mCtx.rotate(ang); mCtx.translate(0, -(h / 2 - 11)); mCtx.rotate(-ang); mCtx.fillText("Z", 0, 3); mCtx.restore();
-}
-
-function drawFullWorldMap() {
-    const rect = fullmapCanvas.getBoundingClientRect();
-    fullmapCanvas.width = rect.width || 800; fullmapCanvas.height = rect.height || 550;
-    const w = fullmapCanvas.width, h = fullmapCanvas.height;
-    const mapX = wx => ((wx + WORLD_HALF) / (WORLD_HALF * 2)) * (w - 80) + 40;
-    const mapY = wz => ((wz + WORLD_HALF) / (WORLD_HALF * 2)) * (h - 70) + 35;
-    const g = fCtx.createLinearGradient(0, 0, w, h); g.addColorStop(0, "#143324"); g.addColorStop(1, "#0f2a1f");
-    fCtx.fillStyle = g; fCtx.fillRect(0, 0, w, h);
-    fCtx.strokeStyle = "rgba(148,163,184,0.07)"; fCtx.lineWidth = 1;
-    for (let v = -4000; v <= 4000; v += 1000) { fCtx.beginPath(); fCtx.moveTo(mapX(v), 0); fCtx.lineTo(mapX(v), h); fCtx.moveTo(0, mapY(v)); fCtx.lineTo(w, mapY(v)); fCtx.stroke(); }
-    fCtx.fillStyle = "#0b3b62"; fCtx.strokeStyle = "rgba(125,211,252,0.6)"; fCtx.lineWidth = 1.6;
-    SEA_POLYS.forEach(P => { _poly(fCtx, P, mapX, mapY); fCtx.fill(); fCtx.stroke(); });
-    fCtx.fillStyle = "rgba(186,230,253,0.35)"; fCtx.font = "italic 12px Inter, sans-serif";
-    fCtx.fillText("Baltijas jūra", mapX(-1000), mapY(-1000)); fCtx.fillText("Ziemeļjūra", mapX(-3500), mapY(-2000));
-    fCtx.lineCap = "round";
-    [["#05080f", 7], ["#64748b", 3.6], ["#94a3b8", 1]].forEach(([col, lw]) => { fCtx.strokeStyle = col; fCtx.lineWidth = lw;
-        ROADS.forEach(([a, b]) => { const c1 = cityMap[a], c2 = cityMap[b]; fCtx.beginPath(); fCtx.moveTo(mapX(c1.x), mapY(c1.z)); fCtx.lineTo(mapX(c2.x), mapY(c2.z)); fCtx.stroke(); }); });
-    const nt = _navTarget();
-    if (nt) { fCtx.strokeStyle = "#facc15"; fCtx.shadowColor = "#facc15"; fCtx.shadowBlur = 8; fCtx.lineWidth = 3; fCtx.setLineDash([7, 5]); fCtx.beginPath(); fCtx.moveTo(mapX(playerState.x), mapY(playerState.z)); fCtx.lineTo(mapX(nt.x), mapY(nt.z)); fCtx.stroke(); fCtx.setLineDash([]); fCtx.shadowBlur = 0; }
-    GAS_STATIONS.forEach(gs => { fCtx.fillStyle = "#10b981"; fCtx.fillRect(mapX(gs.x) - 3, mapY(gs.z) - 3, 6, 6); });
-    fCtx.textAlign = "left";
-    CITIES.forEach(c => {
-        const cx = mapX(c.x), cy = mapY(c.z);
-        fCtx.fillStyle = c.color; fCtx.strokeStyle = "#020617"; fCtx.lineWidth = 2.5;
-        fCtx.beginPath(); fCtx.arc(cx, cy, 6.5, 0, 6.283); fCtx.stroke(); fCtx.fill();
-        fCtx.font = "bold 11px Inter, sans-serif"; fCtx.lineWidth = 3.5; fCtx.strokeStyle = "#020617"; fCtx.strokeText(c.name, cx + 10, cy + 1); fCtx.fillStyle = "#f8fafc"; fCtx.fillText(c.name, cx + 10, cy + 1);
-        fCtx.font = "8px Inter, sans-serif"; fCtx.fillStyle = "rgba(203,213,225,0.7)"; fCtx.fillText(c.country, cx + 10, cy + 11);
-    });
-    Object.values(remotePlayers).forEach(rp => { fCtx.fillStyle = "#38bdf8"; fCtx.strokeStyle = "#020617"; fCtx.lineWidth = 2; fCtx.beginPath(); fCtx.arc(mapX(rp.tx), mapY(rp.tz), 5, 0, 6.283); fCtx.stroke(); fCtx.fill(); });
-    const px = mapX(playerState.x), py = mapY(playerState.z);
-    fCtx.save(); fCtx.translate(px, py); fCtx.rotate(playerState.angle + Math.PI);
-    fCtx.fillStyle = "#fff"; fCtx.strokeStyle = "#0f172a"; fCtx.lineWidth = 2; fCtx.beginPath(); fCtx.moveTo(0, 9); fCtx.lineTo(6.5, -7); fCtx.lineTo(0, -3); fCtx.lineTo(-6.5, -7); fCtx.closePath(); fCtx.stroke(); fCtx.fill(); fCtx.restore();
-    fCtx.fillStyle = "#facc15"; fCtx.font = "bold 11px Inter, sans-serif"; fCtx.fillText("TU", px + 9, py - 9);
-    const sbw = 1000 / (WORLD_HALF * 2) * (w - 80);
-    fCtx.strokeStyle = "#e2e8f0"; fCtx.lineWidth = 2; fCtx.beginPath(); fCtx.moveTo(46, h - 14); fCtx.lineTo(46 + sbw, h - 14); fCtx.stroke();
-    fCtx.fillStyle = "#e2e8f0"; fCtx.font = "9px Inter, sans-serif"; fCtx.fillText("1000 m", 46, h - 20);
-    fCtx.font = "bold 13px Inter, sans-serif"; fCtx.fillStyle = "#ef4444"; fCtx.fillText("▲ Z", w - 44, 26);
-}
-
-window.onload = () => {
-    gameLoop(performance.now());
-};
 </script>
 </body>
 </html>
