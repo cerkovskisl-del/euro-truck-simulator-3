@@ -2,770 +2,3137 @@
 <html lang="lv">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Euro Truck Simulator 3 - Ultimate Enterprise & Simulation Edition</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Euro Truck Simulator 3 — Enterprise &amp; Simulation Edition</title>
 <style>
-  :root {
-    --bg-glass: rgba(5, 8, 15, 0.96);
-    --border-glass: rgba(255, 255, 255, 0.15);
-    --accent: #10b981;
-    --accent-warn: #ef4444;
-    --accent-gold: #f59e0b;
-    --text: #f9fafb;
-  }
-  html, body {
-    margin: 0; height: 100%; overflow: hidden; background: #000103;
-    font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-    color: var(--text); user-select: none;
-  }
-  canvas { display: block; width: 100vw; height: 100vh; }
-  .panel {
-    position: fixed; background: var(--bg-glass);
-    border: 1px solid var(--border-glass); border-radius: 18px;
-    padding: 16px 20px; backdrop-filter: blur(16px);
-    box-shadow: 0 15px 45px rgba(0, 0, 0, 0.8); pointer-events: none;
-  }
-  .interactive { pointer-events: auto; }
-  #hud-top { top: 20px; left: 20px; font-size: 14px; line-height: 1.8; min-width: 370px; }
-  #hud-job { top: 20px; right: 20px; max-width: 390px; font-size: 13px; line-height: 1.6; }
-  #hud-speedometer {
-    bottom: 24px; right: 24px; text-align: center; min-width: 190px;
-    display: flex; flex-direction: column; align-items: center;
-  }
-  #hud-speedometer b { font-size: 60px; display: block; line-height: 1; font-weight: 900; letter-spacing: -1px; }
-  #hud-speedometer span { font-size: 12px; text-transform: uppercase; opacity: 0.7; margin-bottom: 6px; }
-  .bar-container { width: 100%; height: 8px; background: rgba(255,255,255,0.1); border-radius: 4px; overflow: hidden; margin: 5px 0; }
-  .bar-fill { height: 100%; background: var(--accent); transition: width 0.3s ease; width: 100%; }
-  #hud-chat { bottom: 24px; left: 24px; width: 390px; font-size: 12px; }
-  #chat-log { height: 140px; overflow-y: hidden; display: flex; flex-direction: column; justify-content: flex-end; margin-bottom: 8px; }
-  #chat-input {
-    width: 100%; box-sizing: border-box; background: rgba(0,0,0,0.7);
-    border: 1px solid var(--border-glass); color: #fff; border-radius: 8px; padding: 8px 12px; font-size: 12px; outline: none;
-  }
-  #chat-input:focus { border-color: var(--accent); }
-  #notification {
-    top: 38%; left: 50%; transform: translateX(-50%); font-size: 22px; font-weight: bold;
-    background: rgba(0,0,0,0.95); padding: 18px 36px; border-radius: 30px;
-    border: 1px solid var(--border-glass); display: none; text-align: center; z-index: 100;
-  }
-  #minimap { bottom: 24px; right: 235px; padding: 0; border-radius: 50%; overflow: hidden; width: 175px; height: 175px; border: 2px solid var(--border-glass); }
-  #help-screen {
-    top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center; font-size: 15px; line-height: 1.8;
-    z-index: 200; background: rgba(3, 7, 14, 0.98); padding: 40px; border-radius: 28px; border: 2px solid var(--accent);
-    max-width: 750px;
-  }
-  .btn {
-    background: var(--accent); color: #000103; border: none; padding: 14px 28px; border-radius: 12px;
-    font-weight: bold; cursor: pointer; margin-top: 20px; transition: transform 0.1s, background 0.2s;
-  }
-  .btn:hover { background: #34d399; transform: scale(1.05); }
-  .speed-limit {
-    width: 52px; height: 52px; border: 5px solid #ef4444; border-radius: 50%;
-    background: #fff; color: #000; font: bold 22px/42px sans-serif; text-align: center;
-    margin: 8px auto 0; box-sizing: border-box; display: none;
-  }
+/* ==========================================================================
+   1. DIZAINA SISTĒMA / DESIGN TOKENS
+   ========================================================================== */
+:root{
+  --bg-0:#04070d;
+  --bg-1:#080d16;
+  --bg-2:#0d1420;
+  --glass:rgba(8,13,22,.94);
+  --glass-2:rgba(13,20,32,.92);
+  --stroke:rgba(255,255,255,.10);
+  --stroke-2:rgba(255,255,255,.18);
+  --accent:#10b981;
+  --accent-hi:#34d399;
+  --accent-dim:rgba(16,185,129,.16);
+  --warn:#ef4444;
+  --gold:#f59e0b;
+  --sky:#38bdf8;
+  --violet:#8b5cf6;
+  --text:#eef2f7;
+  --muted:#8b98ab;
+  --radius:16px;
+  --radius-sm:10px;
+  --shadow:0 18px 50px rgba(0,0,0,.85);
+  --font:'Segoe UI',system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;
+  --mono:'SF Mono',ui-monospace,'Cascadia Mono',Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{
+  margin:0;height:100%;overflow:hidden;background:var(--bg-0);
+  font-family:var(--font);color:var(--text);
+  -webkit-font-smoothing:antialiased;
+  user-select:none;-webkit-user-select:none;
+}
+canvas#scene{display:block;width:100vw;height:100vh}
+.hidden{display:none !important}
+.mono{font-family:var(--mono)}
+
+/* ==========================================================================
+   2. VISPĀRĪGĀS PANELU UN POGU KLASES
+   ========================================================================== */
+.panel{
+  position:fixed;background:var(--glass);
+  border:1px solid var(--stroke);border-radius:var(--radius);
+  backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+  box-shadow:var(--shadow);pointer-events:none;
+}
+.panel.live{pointer-events:auto}
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  border:1px solid var(--stroke-2);background:rgba(255,255,255,.05);
+  color:var(--text);padding:11px 20px;border-radius:var(--radius-sm);
+  font-size:13px;font-weight:700;letter-spacing:.3px;cursor:pointer;
+  transition:background .16s ease,border-color .16s ease,transform .08s ease;
+}
+.btn:hover{background:rgba(255,255,255,.11);border-color:rgba(255,255,255,.32)}
+.btn:active{transform:scale(.97)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#03110b}
+.btn.primary:hover{background:var(--accent-hi);border-color:var(--accent-hi)}
+.btn.danger{background:rgba(239,68,68,.16);border-color:rgba(239,68,68,.5);color:#fecaca}
+.btn.danger:hover{background:rgba(239,68,68,.3)}
+.btn.gold{background:rgba(245,158,11,.16);border-color:rgba(245,158,11,.5);color:#fde68a}
+.btn.gold:hover{background:rgba(245,158,11,.3)}
+.btn:disabled{opacity:.35;cursor:not-allowed}
+.btn.wide{width:100%}
+.chip{
+  display:inline-block;padding:3px 9px;border-radius:999px;font-size:10px;
+  font-weight:800;letter-spacing:.7px;text-transform:uppercase;
+  background:rgba(255,255,255,.08);border:1px solid var(--stroke);
+}
+.chip.g{background:var(--accent-dim);border-color:rgba(16,185,129,.4);color:#6ee7b7}
+.chip.r{background:rgba(239,68,68,.14);border-color:rgba(239,68,68,.4);color:#fca5a5}
+.chip.y{background:rgba(245,158,11,.14);border-color:rgba(245,158,11,.4);color:#fcd34d}
+.chip.b{background:rgba(56,189,248,.14);border-color:rgba(56,189,248,.4);color:#7dd3fc}
+.bar{width:100%;height:7px;background:rgba(255,255,255,.09);border-radius:99px;overflow:hidden;margin:4px 0}
+.bar>i{display:block;height:100%;width:100%;border-radius:99px;background:var(--accent);transition:width .25s ease}
+.bar>i.warn{background:var(--warn)}
+.bar>i.gold{background:var(--gold)}
+.bar>i.sky{background:var(--sky)}
+.label{font-size:10px;letter-spacing:1.1px;text-transform:uppercase;color:var(--muted);font-weight:800}
+
+/* ==========================================================================
+   3. SĀKUMA EKRĀNS / BOOT
+   ========================================================================== */
+#boot{
+  position:fixed;inset:0;z-index:900;display:flex;align-items:center;justify-content:center;
+  background:radial-gradient(ellipse at 50% 0%,#0d1a2b 0%,#04070d 55%,#000 100%);
+  padding:24px;overflow:auto;
+}
+#boot-card{
+  width:min(920px,100%);background:var(--glass-2);border:1px solid var(--stroke-2);
+  border-radius:26px;padding:34px;box-shadow:var(--shadow);
+}
+#boot-card h1{
+  margin:0;font-size:30px;letter-spacing:-.6px;line-height:1.1;
+  background:linear-gradient(92deg,var(--accent),var(--sky) 70%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+}
+#boot-card .sub{color:var(--muted);font-size:13px;margin:8px 0 22px;line-height:1.6}
+.tabs{display:flex;gap:6px;border-bottom:1px solid var(--stroke);margin-bottom:20px;flex-wrap:wrap}
+.tab{
+  padding:10px 16px;font-size:12px;font-weight:800;letter-spacing:.6px;
+  text-transform:uppercase;color:var(--muted);cursor:pointer;
+  border:0;background:none;border-bottom:2px solid transparent;
+}
+.tab.on{color:var(--accent);border-bottom-color:var(--accent)}
+.tab-body{min-height:230px}
+.field{margin-bottom:14px}
+.field>label{display:block;font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--muted);margin-bottom:6px;font-weight:800}
+input[type=text],select{
+  width:100%;padding:11px 13px;border-radius:var(--radius-sm);
+  background:rgba(0,0,0,.55);border:1px solid var(--stroke-2);color:#fff;
+  font-size:13px;font-family:var(--font);outline:none;
+}
+input[type=text]:focus,select:focus{border-color:var(--accent)}
+input[type=range]{width:100%;accent-color:var(--accent);cursor:pointer}
+.row{display:flex;gap:12px;flex-wrap:wrap}
+.row>*{flex:1 1 180px}
+.switch{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.06)}
+.switch:last-child{border-bottom:0}
+.switch span{font-size:13px}
+.keymap{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:8px;font-size:12px;color:var(--muted)}
+.keymap b{color:var(--text);display:inline-block;min-width:52px;font-family:var(--mono)}
+.keymap div{padding:7px 10px;background:rgba(255,255,255,.04);border-radius:8px;border:1px solid rgba(255,255,255,.06)}
+#boot-actions{display:flex;gap:10px;margin-top:24px;flex-wrap:wrap}
+
+/* ==========================================================================
+   4. HUD
+   ========================================================================== */
+#hud-top{top:16px;left:16px;min-width:335px;padding:14px 17px;font-size:12.5px;line-height:1.85}
+#hud-top .name{font-size:15px;font-weight:900;letter-spacing:.3px}
+#hud-top .money{color:var(--accent);font-weight:900;font-size:16px}
+#hud-top .neg{color:var(--warn)}
+#hud-job{top:16px;right:16px;width:308px;padding:14px 17px;font-size:12.5px;line-height:1.7}
+#hud-job .cargo{font-size:14px;font-weight:900;color:var(--gold);margin-bottom:6px}
+#hud-job .dest{font-size:19px;font-weight:900;letter-spacing:-.3px}
+#hud-speedo{
+  bottom:18px;right:18px;width:196px;padding:14px;text-align:center;
+  display:flex;flex-direction:column;align-items:center;gap:2px;
+}
+#gear{font-size:11px;font-weight:900;letter-spacing:2px;color:var(--sky)}
+#kmh{font-size:56px;font-weight:900;line-height:.95;letter-spacing:-3px;font-variant-numeric:tabular-nums}
+#hud-speedo .unit{font-size:10px;letter-spacing:2.5px;color:var(--muted);margin-bottom:6px}
+.gauges{width:100%;text-align:left;margin-top:4px}
+.limit-sign{
+  width:50px;height:50px;border-radius:50%;background:#fff;color:#111;
+  border:5px solid var(--warn);font:900 20px/40px var(--font);text-align:center;
+  margin-top:8px;box-shadow:0 0 22px rgba(239,68,68,.5);
+}
+#rpm-strip{display:flex;gap:2px;margin-top:8px;width:100%;height:6px}
+#rpm-strip i{flex:1;background:rgba(255,255,255,.12);border-radius:2px;transition:background .1s}
+#rpm-strip i.on{background:var(--accent)}
+#rpm-strip i.red.on{background:var(--warn)}
+#minimap{
+  bottom:18px;right:226px;width:172px;height:172px;padding:0;
+  border-radius:50%;overflow:hidden;border:2px solid var(--stroke-2);
+}
+#minimap canvas{display:block;width:172px;height:172px}
+#hud-chat{bottom:18px;left:18px;width:352px;padding:12px 14px;font-size:12px}
+#chat-log{height:118px;overflow-y:auto;display:flex;flex-direction:column;gap:3px;margin-bottom:8px;scrollbar-width:thin}
+#chat-log .m{line-height:1.45;word-break:break-word}
+#chat-log .who{color:var(--sky);font-weight:800}
+#chat-log .sys{color:var(--muted);font-style:italic}
+#chat-input{
+  width:100%;padding:9px 12px;border-radius:9px;background:rgba(0,0,0,.65);
+  border:1px solid var(--stroke-2);color:#fff;font-size:12px;outline:none;font-family:var(--font);
+}
+#chat-input:focus{border-color:var(--accent)}
+#prompt{
+  position:fixed;bottom:206px;left:50%;transform:translateX(-50%);
+  background:rgba(4,7,13,.95);border:1px solid var(--gold);
+  border-radius:12px;padding:11px 20px;font-size:13px;font-weight:700;
+  box-shadow:0 0 26px rgba(245,158,11,.28);z-index:60;display:none;
+}
+#prompt b{color:var(--gold);font-family:var(--mono)}
+
+/* ==========================================================================
+   5. PAZIŅOJUMI
+   ========================================================================== */
+#notification{
+  position:fixed;top:22%;left:50%;transform:translate(-50%,-14px);
+  background:rgba(3,6,12,.97);border:1px solid var(--stroke-2);
+  border-radius:14px;padding:15px 30px;font-size:16px;font-weight:800;
+  text-align:center;z-index:120;opacity:0;transition:opacity .2s,transform .2s;
+  pointer-events:none;max-width:78vw;
+}
+#notification.on{opacity:1;transform:translate(-50%,0)}
+#notification.good{border-color:rgba(16,185,129,.65);box-shadow:0 0 34px rgba(16,185,129,.28)}
+#notification.bad{border-color:rgba(239,68,68,.65);box-shadow:0 0 34px rgba(239,68,68,.28)}
+#notification.gold{border-color:rgba(245,158,11,.65);box-shadow:0 0 34px rgba(245,158,11,.28)}
+#toasts{position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:130;display:flex;flex-direction:column;gap:7px;align-items:center}
+.toast{
+  background:rgba(6,10,18,.97);border:1px solid var(--stroke-2);border-left:3px solid var(--accent);
+  border-radius:9px;padding:9px 16px;font-size:12px;font-weight:700;
+  animation:tin .22s ease both;max-width:440px;
+}
+.toast.bad{border-left-color:var(--warn)}
+.toast.gold{border-left-color:var(--gold)}
+@keyframes tin{from{opacity:0;transform:translateY(-9px)}to{opacity:1;transform:none}}
+
+/* ==========================================================================
+   6. MODĀLIE LOGI
+   ========================================================================== */
+.modal{
+  position:fixed;inset:0;z-index:400;display:none;
+  align-items:center;justify-content:center;padding:22px;
+  background:rgba(0,0,0,.72);backdrop-filter:blur(6px);
+}
+.modal.on{display:flex}
+.sheet{
+  width:min(940px,100%);max-height:88vh;overflow:auto;
+  background:var(--glass-2);border:1px solid var(--stroke-2);
+  border-radius:22px;padding:26px;box-shadow:var(--shadow);
+}
+.sheet h2{margin:0 0 4px;font-size:21px;letter-spacing:-.3px}
+.sheet .hint{color:var(--muted);font-size:12px;margin:0 0 18px;line-height:1.6}
+.sheet-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:18px}
+.close-x{
+  border:1px solid var(--stroke-2);background:rgba(255,255,255,.06);
+  width:34px;height:34px;border-radius:9px;color:#fff;cursor:pointer;font-size:16px;flex:none;
+}
+.close-x:hover{background:rgba(239,68,68,.25)}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th{
+  text-align:left;padding:9px 10px;font-size:10px;letter-spacing:1px;
+  text-transform:uppercase;color:var(--muted);border-bottom:1px solid var(--stroke);
+}
+td{padding:10px;border-bottom:1px solid rgba(255,255,255,.05)}
+tr.off td{opacity:.42}
+tbody tr{cursor:pointer;transition:background .12s}
+tbody tr:not(.off):hover{background:rgba(255,255,255,.055)}
+td.pay{color:var(--accent);font-weight:900;white-space:nowrap}
+td.dist{color:var(--muted);white-space:nowrap}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.card{
+  background:rgba(255,255,255,.045);border:1px solid var(--stroke);
+  border-radius:13px;padding:14px;
+}
+.card h4{margin:0 0 6px;font-size:12px;letter-spacing:.8px;text-transform:uppercase;color:var(--muted)}
+.card .big{font-size:22px;font-weight:900;letter-spacing:-.6px}
+.empty{padding:26px;text-align:center;color:var(--muted);font-size:13px}
+
+/* ==========================================================================
+   7. KARTE
+   ========================================================================== */
+#map-modal .sheet{width:min(1180px,100%);height:88vh;display:flex;flex-direction:column;padding:18px}
+#map-wrap{position:relative;flex:1;border-radius:14px;overflow:hidden;border:1px solid var(--stroke);background:#02050a;cursor:grab}
+#map-wrap:active{cursor:grabbing}
+#map-canvas{display:block;width:100%;height:100%}
+#map-legend{
+  position:absolute;bottom:12px;left:12px;background:rgba(4,7,13,.94);
+  border:1px solid var(--stroke);border-radius:10px;padding:10px 13px;font-size:11px;line-height:1.9;
+}
+#map-legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px}
+
+/* ==========================================================================
+   8. SASNIEGUMI
+   ========================================================================== */
+.ach{
+  display:flex;gap:12px;align-items:center;padding:11px;border-radius:11px;
+  border:1px solid var(--stroke);background:rgba(255,255,255,.035);margin-bottom:8px;
+}
+.ach.locked{opacity:.5}
+.ach .ico{font-size:20px;width:34px;text-align:center;flex:none}
+.ach .txt{flex:1}
+.ach .t{font-size:13px;font-weight:800}
+.ach .d{font-size:11px;color:var(--muted);margin-top:2px}
+
+/* ==========================================================================
+   9. NOTIKUMU ŽURNĀLS
+   ========================================================================== */
+#log-list{font-family:var(--mono);font-size:11.5px;line-height:1.9;color:var(--muted);max-height:60vh;overflow:auto}
+#log-list .g{color:#6ee7b7}
+#log-list .r{color:#fca5a5}
+#log-list .y{color:#fcd34d}
+
+/* ==========================================================================
+   10. MOBILĀ
+   ========================================================================== */
+@media (max-width:960px){
+  #hud-top{min-width:0;width:calc(100vw - 32px);font-size:11.5px}
+  #hud-job{top:auto;bottom:206px;right:16px;width:240px;font-size:11px}
+  #minimap{width:126px;height:126px;right:224px}
+  #minimap canvas{width:126px;height:126px}
+  #hud-chat{width:calc(100vw - 32px)}
+  #hud-speedo{width:158px}
+  #kmh{font-size:42px}
+  #prompt{bottom:auto;top:96px}
+  #hud-job{display:none}
+}
 </style>
 </head>
 <body>
 
+<!-- ==========================================================================
+     SĀKUMA EKRĀNS
+     ========================================================================== -->
+<div id="boot">
+  <div id="boot-card">
+    <h1>EURO TRUCK SIMULATOR 3</h1>
+    <p class="sub">Enterprise &amp; Simulation Edition — pilna fizikas, ekonomikas un uzņēmuma vadības simulācija. 12 Eiropas pilsētas, reālistiska pārnesumkārba, kravu tirgus, flote un laikapstākļi.</p>
+
+    <div class="tabs">
+      <button class="tab on" data-tab="profile">Profils</button>
+      <button class="tab" data-tab="controls">Vadība</button>
+      <button class="tab" data-tab="settings">Iestatījumi</button>
+      <button class="tab" data-tab="about">Par spēli</button>
+    </div>
+
+    <div class="tab-body" id="tab-profile">
+      <div class="row">
+        <div class="field">
+          <label>Šofera vārds</label>
+          <input type="text" id="in-name" maxlength="16" placeholder="Piem. Jānis B.">
+        </div>
+        <div class="field">
+          <label>Grūtības pakāpe</label>
+          <select id="in-difficulty">
+            <option value="easy">Iesācējs — lēna nodilšana, lielākas algas</option>
+            <option value="normal" selected>Normāls — līdzsvarota ekonomika</option>
+            <option value="hard">Profesionālis — reāla nodilšana, bargi sodi</option>
+            <option value="real">Simulators — maksimāla realitāte</option>
+          </select>
+        </div>
+      </div>
+      <div class="field">
+        <label>Sākuma kapitāls</label>
+        <select id="in-capital">
+          <option value="30000">€30 000 — grūts starts</option>
+          <option value="60000" selected>€60 000 — standarta</option>
+          <option value="150000">€150 000 — uzņēmējs</option>
+        </select>
+      </div>
+      <p class="sub" style="margin:0">Profils tiek saglabāts lokāli šajā ierīcē. Katram šoferim ir sava atsevišķa saglabāšanas vieta.</p>
+    </div>
+
+    <div class="tab-body hidden" id="tab-controls">
+      <div class="keymap">
+        <div><b>W / ↑</b> Gāze</div>
+        <div><b>S / ↓</b> Bremze</div>
+        <div><b>A D / ← →</b> Stūrēšana</div>
+        <div><b>Space</b> Rokas bremze</div>
+        <div><b>Shift</b> Augstāks pārnesums</div>
+        <div><b>Ctrl</b> Zemāks pārnesums</div>
+        <div><b>X</b> Kruīza kontrole</div>
+        <div><b>E</b> Mijiedarbība / krava</div>
+        <div><b>T</b> Piekabes sakabināšana</div>
+        <div><b>J</b> Kravu tirgus</div>
+        <div><b>L</b> Gaismas</div>
+        <div><b>H</b> Signāls</div>
+        <div><b>F</b> Uzpilde</div>
+        <div><b>R</b> Remonts</div>
+        <div><b>G</b> Uzlabojumi</div>
+        <div><b>B</b> Garāža</div>
+        <div><b>P</b> Personāls</div>
+        <div><b>K</b> Banka</div>
+        <div><b>V</b> Krāsojums</div>
+        <div><b>C</b> Kamera</div>
+        <div><b>M</b> Kartes mērogs</div>
+        <div><b>Tab</b> Pilnā karte</div>
+        <div><b>Esc</b> Pauze</div>
+      </div>
+    </div>
+
+    <div class="tab-body hidden" id="tab-settings">
+      <div class="switch"><span>Skaņas apjoms</span><input type="range" id="in-vol" min="0" max="100" value="55"></div>
+      <div class="switch"><span>Grafikas kvalitāte</span>
+        <select id="in-quality" style="width:190px">
+          <option value="low">Zema</option>
+          <option value="medium" selected>Vidēja</option>
+          <option value="high">Augsta</option>
+        </select>
+      </div>
+      <div class="switch"><span>Stūrēšanas jutība</span><input type="range" id="in-sens" min="30" max="180" value="100"></div>
+      <div class="switch"><span>Automātiskā pārnesumkārba</span><input type="checkbox" id="in-auto" checked></div>
+      <div class="switch"><span>Apgrieztā stūrēšana</span><input type="checkbox" id="in-invert"></div>
+      <div class="switch"><span>Kruīza kontrole pieejama</span><input type="checkbox" id="in-cruise" checked></div>
+      <div class="switch"><span>Transporta blīvums</span><input type="range" id="in-traffic" min="0" max="100" value="55"></div>
+      <div class="switch"><span>Laikapstākļu dinamika</span><input type="checkbox" id="in-weather" checked></div>
+      <div class="switch"><span>Diennakts cikls</span><input type="checkbox" id="in-cycle" checked></div>
+      <div class="switch"><span>Automātiskā saglabāšana</span><input type="checkbox" id="in-autosave" checked></div>
+    </div>
+
+    <div class="tab-body hidden" id="tab-about">
+      <p class="sub">Šī ir uzlabota simulācijas versija ar pilnu spēles cilpu: kravu pieņemšana, maršruta plānošana, piegāde, uzņēmuma paplašināšana, flotes pārvaldība, bankas aizdevumi, apdrošināšana, degvielas un servisa ekonomika, ceļu satiksmes noteikumu ievērošana un sasniegumi.</p>
+      <p class="sub">Fizikas modelis ietver 16 pakāpju pārnesumkārbu ar griezes momenta līkni, gaisa bremžu sistēmu, piekabes šarnīra leņķi, balstiekārtas sasvēršanos un rites pretestību atkarībā no kravas masas un seguma.</p>
+      <p class="sub" style="margin-bottom:0">Ieteicams spēlēt ar klaviatūru un peli uz galddatora. Saglabāšana notiek lokāli.</p>
+    </div>
+
+    <div id="boot-actions">
+      <button class="btn primary" id="btn-start">SĀKT BRAUCIENU</button>
+      <button class="btn" id="btn-continue">TURPINĀT SAGLABĀTO</button>
+      <button class="btn danger" id="btn-reset">DZĒST PROFILU</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==========================================================================
+     HUD
+     ========================================================================== -->
 <div class="panel" id="hud-top"></div>
 <div class="panel" id="hud-job"></div>
-<div class="panel" id="hud-speedometer">
-  <span id="gear-indicator">D1</span>
-  <b id="kmh">0</b><span>km/h</span>
-  <div style="width:100%; text-align:left; font-size:11px;">⛽ Degviela</div>
-  <div class="bar-container"><div class="bar-fill" id="fuel-bar"></div></div>
-  <div style="width:100%; text-align:left; font-size:11px;">🔧 Bojājumi</div>
-  <div class="bar-container"><div class="bar-fill" id="dmg-bar" style="background:var(--accent-warn)"></div></div>
-  <div style="width:100%; text-align:left; font-size:11px;">🔋 Pneimatiskais spiediens</div>
-  <div class="bar-container"><div class="bar-fill" id="air-bar" style="background:#38bdf8"></div></div>
-  <div class="speed-limit" id="speed-limit-sign">70</div>
-</div>
 
-<div class="panel interactive" id="hud-chat">
-  <div id="chat-log"></div>
-  <input id="chat-input" placeholder="Spied Enter, lai rakstītu čatā..." maxlength="120">
-</div>
-
-<div id="notification"></div>
-<div class="panel" id="minimap"><canvas id="mm-canvas" width="175" height="175"></canvas></div>
-
-<div class="panel interactive" id="help-screen">
-  <h1 style="margin: 0 0 10px; color: var(--accent);">🚛 Euro Truck Simulator 3</h1>
-  <p style="opacity: 0.8; margin-bottom: 20px;">Visaptveroša simulācijas un uzņēmuma vadības versija ar visām papildu funkcijām.</p>
-  <div style="text-align: left; background: rgba(0,0,0,0.5); padding: 20px; border-radius: 14px; margin-bottom: 20px; font-size: 14px;">
-    <b>W / S</b> vai <b>↑ / ↓</b> — Gāze / Bremzēšana<br>
-    <b>A / D</b> vai <b>← / →</b> — Stūrēšana<br>
-    <b>Space</b> — Rokas bremze · <b>T</b> — Piekabe (Pievienot/Atvienot)<br>
-    <b>E</b> — Paņemt / Nodot kravu · <b>F</b> — Degviela · <b>R</b> — Remonts<br>
-    <b>G</b> — Uzlabot dzinēju · <b>V</b> — Pārkrāsot kabīni · <b>C</b> — Kameru skats (Chase / Kabīne / Orbit)<br>
-    <b>B</b> — Pirkt garāžu (€180k) · <b>P</b> — Algot šoferi (€30k) · <b>K</b> — Bankas aizdevums (€10k)<br>
-    <b>L</b> — Gaismas (Ieslēgt/Izslēgt) · <b>M</b> — Minikartes mērogs · <b>H</b> — Signāls
+<div class="panel" id="hud-speedo">
+  <div id="gear">N</div>
+  <div id="kmh">0</div>
+  <div class="unit">KM/H</div>
+  <div id="rpm-strip"></div>
+  <div class="gauges">
+    <div class="label">Degviela</div>
+    <div class="bar"><i id="bar-fuel" class="gold"></i></div>
+    <div class="label">Gaisa spiediens</div>
+    <div class="bar"><i id="bar-air" class="sky"></i></div>
+    <div class="label">Bojājumi</div>
+    <div class="bar"><i id="bar-dmg" class="warn" style="width:0"></i></div>
+    <div class="label">Riepu nodilums</div>
+    <div class="bar"><i id="bar-tire" class="gold" style="width:0"></i></div>
   </div>
-  <button class="btn" onclick="startGame()">SĀKT SPĒLI</button>
+  <div class="limit-sign hidden" id="limit-sign">70</div>
+</div>
+
+<div class="panel live" id="hud-chat">
+  <div id="chat-log"></div>
+  <input id="chat-input" maxlength="120" placeholder="Enter — rakstīt CB radio…">
+</div>
+
+<div class="panel" id="minimap"><canvas id="mm" width="172" height="172"></canvas></div>
+
+<div id="prompt"></div>
+<div id="notification"></div>
+<div id="toasts"></div>
+
+<!-- ==========================================================================
+     KRAVU TIRGUS
+     ========================================================================== -->
+<div class="modal" id="market-modal">
+  <div class="sheet">
+    <div class="sheet-head">
+      <div>
+        <h2>Kravu birža — <span id="market-city">—</span></h2>
+        <p class="hint">Izvēlies kravu. Alga atkarīga no distances, masas, kravas klases un tavas reputācijas. ADR kravām nepieciešama licence.</p>
+      </div>
+      <button class="close-x" data-close="market-modal">✕</button>
+    </div>
+    <div id="market-rep" style="margin-bottom:14px"></div>
+    <table>
+      <thead>
+        <tr><th>Krava</th><th>Uz</th><th>Dist.</th><th>Masa</th><th>Termiņš</th><th>Alga</th></tr>
+      </thead>
+      <tbody id="market-body"></tbody>
+    </table>
+    <div id="market-empty" class="empty hidden">Šobrīd brīvu kravu nav. Atgriezies pēc brīža.</div>
+  </div>
+</div>
+
+<!-- ==========================================================================
+     SERVISS / UZLABOJUMI
+     ========================================================================== -->
+<div class="modal" id="service-modal">
+  <div class="sheet">
+    <div class="sheet-head">
+      <div><h2>Serviss un uzlabojumi</h2><p class="hint">Uzlabojumi palielina veiktspēju, bet samazina komfortu. Katrs līmenis ir dārgāks par iepriekšējo.</p></div>
+      <button class="close-x" data-close="service-modal">✕</button>
+    </div>
+    <div id="service-money" style="margin-bottom:14px"></div>
+    <div class="grid2" id="service-grid"></div>
+  </div>
+</div>
+
+<!-- ==========================================================================
+     UZŅĒMUMS
+     ========================================================================== -->
+<div class="modal" id="company-modal">
+  <div class="sheet">
+    <div class="sheet-head">
+      <div><h2>Uzņēmums</h2><p class="hint">Garāžas, darbinieki un flote. Darbinieki pelna pasīvi, bet prasa uzturēšanu un transportu.</p></div>
+      <button class="close-x" data-close="company-modal">✕</button>
+    </div>
+    <div class="grid2" id="company-stats" style="margin-bottom:16px"></div>
+    <div class="tabs">
+      <button class="tab on" data-ctab="fleet">Flote</button>
+      <button class="tab" data-ctab="staff">Personāls</button>
+      <button class="tab" data-ctab="garages">Garāžas</button>
+    </div>
+    <div id="company-body"></div>
+  </div>
+</div>
+
+<!-- ==========================================================================
+     BANKA
+     ========================================================================== -->
+<div class="modal" id="bank-modal">
+  <div class="sheet">
+    <div class="sheet-head">
+      <div><h2>Banka un apdrošināšana</h2><p class="hint">Aizdevumi dod tūlītēju kapitālu, bet procenti tiek norakstīti katru dienu. Apdrošināšana sedz daļu no remonta izmaksām.</p></div>
+      <button class="close-x" data-close="bank-modal">✕</button>
+    </div>
+    <div class="grid2" id="bank-body"></div>
+  </div>
+</div>
+
+<!-- ==========================================================================
+     PAUZE
+     ========================================================================== -->
+<div class="modal" id="pause-modal">
+  <div class="sheet" style="width:min(560px,100%)">
+    <h2>Pauze</h2>
+    <p class="hint">Simulācija apturēta.</p>
+    <div style="display:flex;flex-direction:column;gap:9px">
+      <button class="btn primary wide" data-close="pause-modal">TURPINĀT</button>
+      <button class="btn wide" id="btn-save">SAGLABĀT SPĒLI</button>
+      <button class="btn wide" id="btn-open-company">UZŅĒMUMS</button>
+      <button class="btn wide" id="btn-open-stats">STATISTIKA</button>
+      <button class="btn wide" id="btn-open-log">NOTIKUMU ŽURNĀLS</button>
+      <button class="btn wide" id="btn-open-ach">SASNIEGUMI</button>
+      <button class="btn danger wide" id="btn-quit">UZ SĀKUMA EKRĀNU</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==========================================================================
+     STATISTIKA
+     ========================================================================== -->
+<div class="modal" id="stats-modal">
+  <div class="sheet">
+    <div class="sheet-head">
+      <div><h2>Statistika</h2><p class="hint">Karjeras kopsavilkums.</p></div>
+      <button class="close-x" data-close="stats-modal">✕</button>
+    </div>
+    <div class="grid2" id="stats-body"></div>
+  </div>
+</div>
+
+<!-- ==========================================================================
+     SASNIEGUMI
+     ========================================================================== -->
+<div class="modal" id="ach-modal">
+  <div class="sheet">
+    <div class="sheet-head">
+      <div><h2>Sasniegumi</h2><p class="hint">Katrs sasniegums dod naudas prēmiju.</p></div>
+      <button class="close-x" data-close="ach-modal">✕</button>
+    </div>
+    <div id="ach-body"></div>
+  </div>
+</div>
+
+<!-- ==========================================================================
+     ŽURNĀLS
+     ========================================================================== -->
+<div class="modal" id="log-modal">
+  <div class="sheet">
+    <div class="sheet-head">
+      <div><h2>Notikumu žurnāls</h2><p class="hint">Pēdējie 120 notikumi.</p></div>
+      <button class="close-x" data-close="log-modal">✕</button>
+    </div>
+    <div id="log-list"></div>
+  </div>
+</div>
+
+<!-- ==========================================================================
+     KARTE
+     ========================================================================== -->
+<div class="modal" id="map-modal">
+  <div class="sheet">
+    <div class="sheet-head" style="margin-bottom:10px">
+      <div><h2>Eiropas karte</h2><p class="hint" style="margin:0">Velc ar peli, lai pārvietotu. Ritinātājs — tālummaiņa. <b>Tab</b> aizver.</p></div>
+      <button class="close-x" data-close="map-modal">✕</button>
+    </div>
+    <div id="map-wrap"><canvas id="map-canvas"></canvas>
+      <div id="map-legend">
+        <div><i style="background:var(--accent)"></i>Tu</div>
+        <div><i style="background:var(--gold)"></i>Galamērķis</div>
+        <div><i style="background:var(--sky)"></i>Garāža</div>
+        <div><i style="background:var(--warn)"></i>Degviela / serviss</div>
+      </div>
+    </div>
+  </div>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 /* ==========================================================================
-   ADVANCED ULTIMATE SIMULATION ENGINE & DATABASES
+   EURO TRUCK SIMULATOR 3 — ENTERPRISE SIMULATION ENGINE
+   --------------------------------------------------------------------------
+   Arhitektūra:
+     01 Konfigurācija        08 Transportlīdzeklis
+     02 Utilītas             09 Satiksmes AI
+     03 Notikumu kopne       10 Policija un sodi
+     04 Audio dzinējs        11 Laikapstākļi
+     05 Saglabāšana          12 Fizika
+     06 Stāvoklis            13 Ekonomika
+     07 Pasaule              14 Uzņēmums
+                             15 Sasniegumi
+                             16 UI
+                             17 Karte
+                             18 Mijiedarbība
+                             19 Ievade
+                             20 Kamera
+                             21 Galvenā cilpa
    ========================================================================== */
+'use strict';
 
-const DB_URL = "https://viss-d2f83-default-rtdb.europe-west1.firebasedatabase.app/";
-const $ = id => document.getElementById(id);
-const dbFetch = (path, method = "GET", body) => fetch(DB_URL + path + ".json", { method, body: body !== undefined ? JSON.stringify(body) : undefined }).then(r => r.json()).catch(() => null);
-
-let playerName = localStorage.getItem("ets3_name") || prompt("Ievadi savu šofera vārdu:", "Šoferis_" + Math.floor(Math.random() * 900 + 100)) || "Šoferis";
-playerName = playerName.replace(/[.#$\[\]\/]/g, "").slice(0, 16) || "Šoferis";
-localStorage.setItem("ets3_name", playerName);
-
-let playerState = {
-  money: 60000, loan: 0, xp: 0, fuel: 100, airPressure: 100, x: 0, z: 12, a: 0,
-  job: null, hasTrailer: true, completedJobs: 0, kmDriven: 0, damage: 0,
-  garages: ["Rīga"], employees: 1, lights: false,
-  upgrades: { engine: 0, tank: 0, transmission: 0, tires: 0, brakes: 0 }, color: 0x10b981
+/* ==========================================================================
+   01 — KONFIGURĀCIJA
+   ========================================================================== */
+const CFG = {
+  version: 4,
+  storageKey: 'ets3.profile.v4',
+  worldSize: 15000,
+  roadWidth: 22,
+  laneOffset: 5.2,
+  cityRadius: 240,
+  poiRadius: 46,
+  dockRadius: 34,
+  dockMaxSpeed: 4.5,
+  gravity: 9.81,
+  airDensity: 1.204,
+  dragArea: 5.6,
+  rollingCoeff: 0.0075,
+  truckMass: 7800,
+  trailerMass: 6200,
+  wheelRadius: 0.52,
+  finalDrive: 3.71,
+  gearRatios: [0, 12.4, 8.6, 6.3, 4.8, 3.8, 3.05, 2.5, 2.1, 1.78, 1.52, 1.31, 1.13, 0.98, 0.86, 0.75, 0.66],
+  reverseRatio: 4.6,
+  idleRpm: 620,
+  maxRpm: 2400,
+  redlineRpm: 2150,
+  peakTorqueRpm: 1250,
+  maxTorque: 2450,
+  engineBrake: 0.55,
+  brakeForceMax: 0.86,
+  handbrakeForce: 0.55,
+  airRefill: 5.5,
+  airDrain: 7.5,
+  steerMax: 0.62,
+  steerRate: 2.9,
+  steerReturn: 3.4,
+  dayLength: 1440,
+  trafficMax: 54,
+  fixedStep: 1 / 60
 };
-try { Object.assign(playerState, JSON.parse(localStorage.getItem("ets3_save_" + playerName) || "{}")); } catch(e) {}
 
-/* --- EIROPAS PILSĒTU UN EKONOMIKAS TĪKLS --- */
+const DIFFICULTY = {
+  easy:   { wear: 0.45, fine: 0.6, pay: 1.35, damage: 0.55, fuelBurn: 0.8,  label: 'Iesācējs' },
+  normal: { wear: 1.0,  fine: 1.0, pay: 1.0,  damage: 1.0,  fuelBurn: 1.0,  label: 'Normāls' },
+  hard:   { wear: 1.7,  fine: 1.6, pay: 0.88, damage: 1.5, fuelBurn: 1.2,  label: 'Profesionālis' },
+  real:   { wear: 2.4,  fine: 2.2, pay: 0.8,  damage: 2.0, fuelBurn: 1.35, label: 'Simulators' }
+};
+
+const COLORS = [
+  { hex: 0x10b981, name: 'Menta' }, { hex: 0x3b82f6, name: 'Zila' },
+  { hex: 0xef4444, name: 'Sarkana' }, { hex: 0xf59e0b, name: 'Dzintara' },
+  { hex: 0x8b5cf6, name: 'Violeta' }, { hex: 0x18181b, name: 'Melna' },
+  { hex: 0xe5e7eb, name: 'Balta' }, { hex: 0xf97316, name: 'Oranža' },
+  { hex: 0x0f766e, name: 'Tumši zaļa' }, { hex: 0x1e3a8a, name: 'Nakts zila' }
+];
+
 const CITIES = [
-  { n: "Rīga", x: 0, z: 0, hasGarage: true },
-  { n: "Tallina", x: 0, z: -1500, hasGarage: false },
-  { n: "Viļņa", x: 1100, z: 900, hasGarage: false },
-  { n: "Varšava", x: 1500, z: 2400, hasGarage: false },
-  { n: "Berlīne", x: -1000, z: 2600, hasGarage: false },
-  { n: "Stokholma", x: -1800, z: -1200, hasGarage: false },
-  { n: "Prāga", x: -600, z: 4000, hasGarage: false },
-  { n: "Kopenhāgena", x: -2100, z: 2100, hasGarage: false },
-  { n: "Vīne", x: 700, z: 4800, hasGarage: false },
-  { n: "Minska", x: 2400, z: 1000, hasGarage: false },
-  { n: "Parīze", x: -3000, z: 3400, hasGarage: false },
-  { n: "Roma", x: 400, z: 6000, hasGarage: false }
+  { n: 'Rīga',        x: 0,     z: 0,     country: 'LV' },
+  { n: 'Tallina',     x: 0,     z: -1500, country: 'EE' },
+  { n: 'Viļņa',       x: 1100,  z: 900,   country: 'LT' },
+  { n: 'Varšava',     x: 1500,  z: 2400,  country: 'PL' },
+  { n: 'Berlīne',     x: -1000, z: 2600,  country: 'DE' },
+  { n: 'Stokholma',   x: -1800, z: -1200, country: 'SE' },
+  { n: 'Prāga',       x: -600,  z: 4000,  country: 'CZ' },
+  { n: 'Kopenhāgena', x: -2100, z: 2100,  country: 'DK' },
+  { n: 'Vīne',        x: 700,   z: 4800,  country: 'AT' },
+  { n: 'Minska',      x: 2400,  z: 1000,  country: 'BY' },
+  { n: 'Parīze',      x: -3000, z: 3400,  country: 'FR' },
+  { n: 'Roma',        x: 400,   z: 6000,  country: 'IT' }
 ];
 
 const ROADS = [
-  [0, 1], [0, 2], [2, 3], [3, 4], [0, 5], [0, 4], [4, 6], [4, 7], [7, 8], [2, 9], [3, 9], [5, 7], [4, 10], [8, 11]
+  [0, 1], [0, 2], [2, 3], [3, 4], [0, 5], [0, 4], [4, 6],
+  [4, 7], [7, 8], [2, 9], [3, 9], [5, 7], [4, 10], [8, 11]
 ];
 
-const CARGO_CATALOG = [
-  { name: "Svaigi pārtikas produkti", weight: 14000, basePayPerKm: 3.2 },
-  { name: "Automobiļu dzinēju bloki", weight: 22000, basePayPerKm: 4.0 },
-  { name: "Ekskluzīvas dizaina mēbeles", weight: 9500, basePayPerKm: 3.6 },
-  { name: "Rūpnieciskie tērauda materiāli", weight: 26000, basePayPerKm: 3.4 },
-  { name: "Augsto tehnoloģiju mikroshēmas", weight: 6000, basePayPerKm: 5.2 },
-  { name: "Bīstamās ķīmiskās vielas (ADR)", weight: 21000, basePayPerKm: 6.0 }
+const CARGO = [
+  { id: 'food',    name: 'Svaigi pārtikas produkti',   cls: 'Vieglā',   w: [9000, 15000],  pay: 3.2, frag: 0.7, adr: false },
+  { id: 'engines', name: 'Automobiļu dzinēju bloki',   cls: 'Smagā',    w: [18000, 24000], pay: 4.1, frag: 0.3, adr: false },
+  { id: 'furniture', name: 'Dizaina mēbeles',          cls: 'Vieglā',   w: [7000, 11000],  pay: 3.7, frag: 0.9, adr: false },
+  { id: 'steel',   name: 'Rūpnieciskais tērauds',      cls: 'Smagā',    w: [22000, 27000], pay: 3.4, frag: 0.1, adr: false },
+  { id: 'chips',   name: 'Mikroshēmas',                cls: 'Vērtīgā',  w: [4000, 7000],   pay: 5.4, frag: 1.0, adr: false },
+  { id: 'chem',    name: 'Ķīmiskās vielas (ADR)',      cls: 'ADR',      w: [16000, 22000], pay: 6.2, frag: 0.5, adr: true },
+  { id: 'logs',    name: 'Zāģbaļķi',                   cls: 'Smagā',    w: [24000, 29000], pay: 3.0, frag: 0.2, adr: false },
+  { id: 'meds',    name: 'Farmācijas krava',           cls: 'Vērtīgā',  w: [3000, 6000],   pay: 6.8, frag: 1.0, adr: false },
+  { id: 'machinery', name: 'Lauksaimniecības tehnika', cls: 'Smagā',    w: [20000, 28000], pay: 4.4, frag: 0.4, adr: false },
+  { id: 'frozen',  name: 'Saldētā krava',              cls: 'Vieglā',   w: [8000, 14000],  pay: 4.8, frag: 0.6, adr: false }
 ];
 
-/* --- SCĒNAS UN GRAFIKAS INICIĀLIZĀCIJA --- */
-const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x020610);
-scene.fog = new THREE.FogExp2(0x020610, 0.0004);
+const UPGRADE_DEFS = [
+  { key: 'engine',      name: 'Dzinējs',        max: 4, cost: [0, 9000, 21000, 42000, 68000], desc: 'Lielāka jauda un griezes moments.' },
+  { key: 'transmission', name: 'Pārnesumkārba', max: 3, cost: [0, 12000, 28000, 52000], desc: 'Ātrāka pārslēgšana, mazāks zudums.' },
+  { key: 'brakes',      name: 'Bremzes',        max: 3, cost: [0, 7000, 17000, 31000], desc: 'Īsāks bremzēšanas ceļš.' },
+  { key: 'tires',       name: 'Riepas',         max: 3, cost: [0, 5000, 12000, 24000], desc: 'Labāka saķere un mazāks nodilums.' },
+  { key: 'tank',        name: 'Degvielas tvertne', max: 3, cost: [0, 6000, 14000, 26000], desc: 'Lielāka ietilpība, retākas uzpildes.' },
+  { key: 'suspension',  name: 'Balstiekārta',   max: 3, cost: [0, 8000, 19000, 34000], desc: 'Mazāk kratīšanās, mazāks kravas bojājums.' }
+];
 
-const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.5, 6000);
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
-renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-document.body.prepend(renderer.domElement);
+const ACHIEVEMENTS = [
+  { id: 'first_km',   ico: '🛣️', t: 'Pirmais kilometrs',  d: 'Nobrauc 1 km',                    target: 1,    reward: 500,   get: () => S.stats.km },
+  { id: 'ten_jobs',   ico: '📦', t: 'Kurjers',            d: 'Pabeidz 10 piegādes',             target: 10,   reward: 2500,  get: () => S.stats.deliveries },
+  { id: 'hundred_km', ico: '🌍', t: 'Tāljubis',           d: 'Nobrauc 500 km',                  target: 500,  reward: 8000,  get: () => S.stats.km },
+  { id: 'rich',       ico: '💎', t: 'Kapitālists',        d: 'Sasniedz €500 000',               target: 500000, reward: 20000, get: () => S.money },
+  { id: 'fleet',      ico: '👥', t: 'Flotes īpašnieks',   d: 'Nodarbini 5 darbiniekus',         target: 5,    reward: 12000, get: () => S.staff.length },
+  { id: 'garages',    ico: '🏢', t: 'Nekustamais īpašums', d: 'Iegādājies 3 garāžas',            target: 3,    reward: 15000, get: () => S.garages.length },
+  { id: 'speedy',     ico: '⚡', t: 'Ātruma baudītājs',   d: 'Sasniedz 120 km/h',               target: 120,  reward: 4000,  get: () => S.stats.topSpeed },
+  { id: 'adr_master', ico: '☣️', t: 'ADR speciālists',    d: 'Pabeidz 5 ADR piegādes',          target: 5,    reward: 9000,  get: () => S.stats.adrJobs },
+  { id: 'sniper',     ico: '🎯', t: 'Precīzums',          d: 'Pabeidz 10 piegādes bez bojājumiem', target: 10, reward: 11000, get: () => S.stats.cleanJobs },
+  { id: 'nightowl',   ico: '🌙', t: 'Nakts putns',        d: 'Nobrauc 100 km naktī',            target: 100,  reward: 6000,  get: () => S.stats.nightKm }
+];
 
-window.addEventListener("resize", () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
-  camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
-});
+/* ==========================================================================
+   02 — UTILĪTAS
+   ========================================================================== */
+const $ = id => document.getElementById(id);
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const lerp = (a, b, t) => a + (b - a) * t;
+const damp = (a, b, l, dt) => lerp(a, b, 1 - Math.exp(-l * dt));
+const rand = (a, b) => a + Math.random() * (b - a);
+const randInt = (a, b) => Math.floor(rand(a, b + 1));
+const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+const wrapAngle = a => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; };
+const dist2 = (ax, az, bx, bz) => Math.hypot(ax - bx, az - bz);
+const money = v => '€' + Math.round(v).toLocaleString('lv-LV').replace(/\u00a0/g, ' ');
+const pad2 = n => String(n).padStart(2, '0');
+const uid = () => Math.random().toString(36).slice(2, 10);
 
-// Apgaismojums un vide
-const ambientLight = new THREE.HemisphereLight(0xf0fdf4, 0x0f172a, 0.5);
-scene.add(ambientLight);
+function el(tag, cls, html) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (html !== undefined) e.innerHTML = html;
+  return e;
+}
 
-const sunLight = new THREE.DirectionalLight(0xfffbeb, 1.6);
-sunLight.castShadow = true;
-sunLight.shadow.mapSize.width = 4096;
-sunLight.shadow.mapSize.height = 4096;
-sunLight.shadow.camera.near = 10;
-sunLight.shadow.camera.far = 1000;
-const shadowSpan = 200;
-sunLight.shadow.camera.left = -shadowSpan;
-sunLight.shadow.camera.right = shadowSpan;
-sunLight.shadow.camera.top = shadowSpan;
-sunLight.shadow.camera.bottom = -shadowSpan;
-scene.add(sunLight);
-scene.add(sunLight.target);
+/* ==========================================================================
+   03 — NOTIKUMU KOPNE
+   ========================================================================== */
+const Bus = {
+  map: new Map(),
+  on(evt, fn) {
+    if (!this.map.has(evt)) this.map.set(evt, []);
+    this.map.get(evt).push(fn);
+    return () => this.off(evt, fn);
+  },
+  off(evt, fn) {
+    const a = this.map.get(evt);
+    if (a) this.map.set(evt, a.filter(f => f !== fn));
+  },
+  emit(evt, data) {
+    const a = this.map.get(evt);
+    if (a) for (const fn of a.slice()) { try { fn(data); } catch (e) { console.warn(e); } }
+  }
+};
 
-const groundGeo = new THREE.PlaneGeometry(15000, 15000);
-const groundMat = new THREE.MeshLambertMaterial({ color: 0x0f172a });
-const ground = new THREE.Mesh(groundGeo, groundMat);
-ground.rotation.x = -Math.PI / 2;
-ground.receiveShadow = true;
-scene.add(ground);
+/* ==========================================================================
+   04 — AUDIO DZINĒJS (WebAudio sintēze)
+   ========================================================================== */
+const Audio2 = {
+  ctx: null, master: null, engine: null, engineGain: null, sub: null,
+  noise: null, noiseGain: null, started: false, muted: false,
 
-// Ceļu un marķējumu ģenerators
-const roadMaterial = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.8 });
-const lineMaterial = new THREE.MeshBasicMaterial({ color: 0xfbbf24 });
+  init() {
+    if (this.ctx) return;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    try {
+      this.ctx = new AC();
+      this.master = this.ctx.createGain();
+      this.master.gain.value = (S.settings.volume ?? 55) / 100;
+      this.master.connect(this.ctx.destination);
+      this.started = true;
+    } catch (e) { this.ctx = null; }
+  },
+
+  startEngine() {
+    if (!this.ctx || this.engine) return;
+    const c = this.ctx;
+    this.engineGain = c.createGain();
+    this.engineGain.gain.value = 0.0;
+    this.engineGain.connect(this.master);
+
+    const filter = c.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 520;
+    filter.connect(this.engineGain);
+
+    this.engine = c.createOscillator();
+    this.engine.type = 'sawtooth';
+    this.engine.frequency.value = 40;
+    this.engine.connect(filter);
+    this.engine.start();
+
+    this.sub = c.createOscillator();
+    this.sub.type = 'square';
+    this.sub.frequency.value = 20;
+    const subGain = c.createGain();
+    subGain.gain.value = 0.35;
+    this.sub.connect(subGain);
+    subGain.connect(this.engineGain);
+    this.sub.start();
+
+    // Rites troksnis
+    const buf = c.createBuffer(1, c.sampleRate * 2, c.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    this.noise = c.createBufferSource();
+    this.noise.buffer = buf;
+    this.noise.loop = true;
+    const nf = c.createBiquadFilter();
+    nf.type = 'bandpass';
+    nf.frequency.value = 900;
+    this.noiseGain = c.createGain();
+    this.noiseGain.gain.value = 0;
+    this.noise.connect(nf); nf.connect(this.noiseGain); this.noiseGain.connect(this.master);
+    this.noise.start();
+  },
+
+  updateEngine(rpm, load, speed) {
+    if (!this.engine) return;
+    const t = this.ctx.currentTime;
+    const norm = clamp((rpm - CFG.idleRpm) / (CFG.maxRpm - CFG.idleRpm), 0, 1);
+    this.engine.frequency.setTargetAtTime(34 + norm * 128, t, 0.08);
+    this.sub.frequency.setTargetAtTime(17 + norm * 62, t, 0.1);
+    this.engineGain.gain.setTargetAtTime(0.028 + load * 0.055 + norm * 0.03, t, 0.12);
+    if (this.noiseGain) this.noiseGain.gain.setTargetAtTime(clamp(speed / 40, 0, 1) * 0.035, t, 0.2);
+  },
+
+  silenceEngine() {
+    if (this.engineGain) this.engineGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.2);
+    if (this.noiseGain) this.noiseGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.2);
+  },
+
+  blip(freq, dur, type, vol) {
+    if (!this.ctx || this.muted) return;
+    const c = this.ctx, t = c.currentTime;
+    const o = c.createOscillator(), g = c.createGain();
+    o.type = type || 'square';
+    o.frequency.value = freq;
+    g.gain.setValueAtTime(vol ?? 0.12, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + (dur || 0.12));
+    o.connect(g); g.connect(this.master);
+    o.start(t); o.stop(t + (dur || 0.12) + 0.02);
+  },
+
+  horn() {
+    if (!this.ctx) return;
+    const c = this.ctx, t = c.currentTime;
+    [178, 224].forEach(f => {
+      const o = c.createOscillator(), g = c.createGain();
+      o.type = 'sawtooth'; o.frequency.value = f;
+      g.gain.setValueAtTime(0.16, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.65);
+      o.connect(g); g.connect(this.master);
+      o.start(t); o.stop(t + 0.7);
+    });
+  },
+
+  cash() {
+    this.blip(880, 0.09, 'triangle', 0.14);
+    setTimeout(() => this.blip(1320, 0.13, 'triangle', 0.12), 85);
+  },
+
+  error() { this.blip(180, 0.2, 'square', 0.14); },
+
+  setVolume(v) { if (this.master) this.master.gain.value = v / 100; }
+};
+
+/* ==========================================================================
+   05 — SAGLABĀŠANA
+   ========================================================================== */
+const Save = {
+  slot() { return CFG.storageKey + '.' + (S.name || 'driver'); },
+  write() {
+    try {
+      const data = {
+        name: S.name, money: S.money, xp: S.xp, level: S.level,
+        loan: S.loan, loanDue: S.loanDue, insurance: S.insurance,
+        fuel: S.fuel, air: S.air, damage: S.damage, wear: S.wear,
+        x: S.x, z: S.z, heading: S.heading,
+        upgrades: S.upgrades, colorIndex: S.colorIndex,
+        licenses: S.licenses, garages: S.garages, staff: S.staff, fleet: S.fleet,
+        stats: S.stats, achievements: S.achievements, settings: S.settings,
+        day: S.day, clock: S.clock, difficulty: S.difficulty,
+        trailerAttached: S.trailer.attached, job: S.job,
+        reputation: S.reputation, savedAt: Date.now()
+      };
+      localStorage.setItem(this.slot(), JSON.stringify(data));
+      Bus.emit('save', null);
+      return true;
+    } catch (e) { return false; }
+  },
+  read(name) {
+    try {
+      const raw = localStorage.getItem(CFG.storageKey + '.' + name);
+      return raw ? JSON.parse(raw) : null;
+    } catch (e) { return null; }
+  },
+  remove(name) { try { localStorage.removeItem(CFG.storageKey + '.' + name); } catch (e) {} },
+  profiles() {
+    const out = [];
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith(CFG.storageKey + '.')) out.push(k.slice(CFG.storageKey.length + 1));
+      }
+    } catch (e) {}
+    return out;
+  }
+};
+
+/* ==========================================================================
+   06 — STĀVOKLIS
+   ========================================================================== */
+const S = {
+  started: false, paused: false,
+  name: '', difficulty: 'normal',
+  money: 60000, xp: 0, level: 1, loan: 0, loanDue: 0, insurance: false,
+  reputation: 50,
+  fuel: 100, air: 100, damage: 0,
+  wear: { engine: 0, tires: 0, brakes: 0 },
+  x: 0, z: 12, heading: 0,
+  speed: 0, rpm: CFG.idleRpm, gear: 0, gearTarget: 0,
+  steer: 0, steerTarget: 0, throttle: 0, brake: 0, handbrake: 0,
+  clutch: 1, cruise: null, lights: false,
+  fuelCap: 100, odometer: 0,
+  upgrades: { engine: 0, transmission: 0, brakes: 0, tires: 0, tank: 0, suspension: 0 },
+  colorIndex: 0,
+  licenses: { adr: false, heavy: false },
+  garages: ['Rīga'], staff: [], fleet: [],
+  trailer: { attached: true, heading: 0, articulation: 0, bodyRoll: 0 },
+  job: null,
+  clock: 8 * 3600, day: 1,
+  weather: { type: 'clear', intensity: 0, target: 'clear', timer: 0, wet: 0 },
+  stats: {
+    km: 0, nightKm: 0, deliveries: 0, cleanJobs: 0, adrJobs: 0,
+    revenue: 0, fines: 0, topSpeed: 0, crashes: 0, fuelUsed: 0, jobsCanceled: 0
+  },
+  achievements: {},
+  settings: {
+    volume: 55, quality: 'medium', sens: 100, auto: true, invert: false,
+    cruise: true, traffic: 55, weather: true, cycle: true, autosave: true
+  },
+  logs: [],
+  physics: { bodyPitch: 0, bodyRoll: 0, bob: 0, wheelSpin: 0, traction: 1 }
+};
+
+const diff = () => DIFFICULTY[S.difficulty] || DIFFICULTY.normal;
+
+function log(text, cls) {
+  S.logs.push({ t: new Date().toLocaleTimeString('lv-LV'), text, cls: cls || '' });
+  if (S.logs.length > 120) S.logs.shift();
+  Bus.emit('log', S.logs[S.logs.length - 1]);
+}
+
+/* ==========================================================================
+   07 — PASAULE
+   ========================================================================== */
+let scene, camera, renderer, clock;
+let ground, sun, hemi, skyMesh, stars, moon, rainSys, snowSys;
 const roadSegments = [];
+const traffic = [];
+const pois = [];
+const cityGroups = [];
+const streetLights = [];
+let truck, tractorBody, trailerGroup, cabMesh;
+let headlights = [];
 
-ROADS.forEach(([i, j]) => {
-  const A = CITIES[i], B = CITIES[j];
-  const dx = B.x - A.x, dz = B.z - A.z, length = Math.hypot(dx, dz);
-  const angle = Math.atan2(dx, dz);
+const MAT = {};
 
-  const roadMesh = new THREE.Mesh(new THREE.BoxGeometry(20, 0.25, length), roadMaterial);
-  roadMesh.position.set((A.x + B.x) / 2, 0.07, (A.z + B.z) / 2);
-  roadMesh.rotation.y = angle;
-  roadMesh.receiveShadow = true;
-  scene.add(roadMesh);
-
-  const dashCount = Math.floor(length / 22);
-  const dashInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.5, 0.05, 6), lineMaterial, dashCount);
-  const matrix = new THREE.Matrix4();
-  const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, angle, 0));
-
-  for (let k = 0; k < dashCount; k++) {
-    const t = (k + 0.5) / dashCount;
-    matrix.compose(new THREE.Vector3(A.x + dx * t, 0.2, A.z + dz * t), q, new THREE.Vector3(1, 1, 1));
-    dashInst.setMatrixAt(k, matrix);
-  }
-  scene.add(dashInst);
-  roadSegments.push([A.x, A.z, B.x, B.z]);
-});
-
-function getDistanceFromRoad(x, z) {
-  let minDist = 1e9;
-  for (const [ax, az, bx, bz] of roadSegments) {
-    const l2 = (bx - ax) * (bx - ax) + (bz - az) * (bz - az);
-    if (l2 === 0) continue;
-    let t = ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / l2;
-    t = Math.max(0, Math.min(1, t));
-    const dist = Math.hypot(x - (ax + t * (bx - ax)), z - (az + t * (bz - az)));
-    if (dist < minDist) minDist = dist;
-  }
-  return minDist;
+function buildMaterials() {
+  MAT.road = new THREE.MeshStandardMaterial({ color: 0x11151d, roughness: 0.92 });
+  MAT.line = new THREE.MeshBasicMaterial({ color: 0xd4d4d8 });
+  MAT.lineEdge = new THREE.MeshBasicMaterial({ color: 0xfbbf24 });
+  MAT.ground = new THREE.MeshLambertMaterial({ color: 0x14251a });
+  MAT.trunk = new THREE.MeshLambertMaterial({ color: 0x3f2410 });
+  MAT.leaf = new THREE.MeshLambertMaterial({ color: 0x1b4d2c });
+  MAT.leaf2 = new THREE.MeshLambertMaterial({ color: 0x225c33 });
+  MAT.building = new THREE.MeshLambertMaterial({ color: 0x2c3547 });
+  MAT.glass = new THREE.MeshPhysicalMaterial({ color: 0xcfe6f7, transparent: true, opacity: 0.62, roughness: 0.08, transmission: 0.9 });
+  MAT.chassis = new THREE.MeshStandardMaterial({ color: 0x10151c, roughness: 0.85 });
+  MAT.wheel = new THREE.MeshLambertMaterial({ color: 0x15161a });
+  MAT.rim = new THREE.MeshStandardMaterial({ color: 0x9aa3ad, metalness: 0.85, roughness: 0.35 });
+  MAT.cab = new THREE.MeshStandardMaterial({ color: COLORS[0].hex, metalness: 0.55, roughness: 0.22 });
+  MAT.trailer = new THREE.MeshStandardMaterial({ color: 0xe8ecf1, roughness: 0.45 });
+  MAT.chrome = new THREE.MeshStandardMaterial({ color: 0xd6dde4, metalness: 0.95, roughness: 0.14 });
+  MAT.lamp = new THREE.MeshBasicMaterial({ color: 0xfef9c3 });
+  MAT.red = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+  MAT.poiFuel = new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0x7f1d1d, roughness: 0.5 });
+  MAT.poiService = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0c4a6e, roughness: 0.5 });
+  MAT.poiDepot = new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0x78350f, roughness: 0.5 });
+  MAT.poiGarage = new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x064e3b, roughness: 0.5 });
+  MAT.mountain = new THREE.MeshLambertMaterial({ color: 0x1d2b33 });
 }
 
-// Pilsētu struktūra
-function createTextSprite(text) {
-  const canvas = document.createElement("canvas");
-  canvas.width = 512; canvas.height = 128;
-  const ctx = canvas.getContext("2d");
-  ctx.font = "bold 64px sans-serif";
-  ctx.fillStyle = "#ffffff"; ctx.strokeStyle = "#000000"; ctx.lineWidth = 8;
-  ctx.textAlign = "center";
-  ctx.strokeText(text, 256, 80);
-  ctx.fillText(text, 256, 80);
-  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(canvas), depthTest: false }));
-  sprite.scale.set(70, 17.5, 1);
-  sprite.position.y = 70;
-  return sprite;
+function initScene() {
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x061020);
+  scene.fog = new THREE.FogExp2(0x061020, 0.00032);
+
+  camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.4, 8000);
+
+  renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
+  renderer.domElement.id = 'scene';
+  document.body.prepend(renderer.domElement);
+
+  addEventListener('resize', () => {
+    camera.aspect = innerWidth / innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth, innerHeight);
+  });
+
+  hemi = new THREE.HemisphereLight(0xdfeaff, 0x0c1219, 0.55);
+  scene.add(hemi);
+
+  sun = new THREE.DirectionalLight(0xfff3d6, 1.7);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.camera.near = 4;
+  sun.shadow.camera.far = 900;
+  const span = 190;
+  sun.shadow.camera.left = -span; sun.shadow.camera.right = span;
+  sun.shadow.camera.top = span; sun.shadow.camera.bottom = -span;
+  sun.shadow.bias = -0.0006;
+  scene.add(sun, sun.target);
+
+  buildMaterials();
+  buildSky();
+  buildGround();
+  buildMountains();
+  buildRoads();
+  buildCities();
+  buildForest();
+  buildWeather();
+  buildTruck();
+  buildTraffic();
 }
 
-CITIES.forEach(city => {
-  const group = new THREE.Group();
-  group.position.set(city.x, 0, city.z);
+/* --- Debesis, zvaigznes, mēness ------------------------------------------ */
+function buildSky() {
+  const geo = new THREE.SphereGeometry(5200, 32, 20);
+  const mat = new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false,
+    uniforms: {
+      top: { value: new THREE.Color(0x0a1c38) },
+      bottom: { value: new THREE.Color(0x0a0f18) }
+    },
+    vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+    fragmentShader: 'uniform vec3 top; uniform vec3 bottom; varying vec3 vP; void main(){ float h = clamp(normalize(vP).y * 0.5 + 0.5, 0.0, 1.0); gl_FragColor = vec4(mix(bottom, top, pow(h, 0.9)), 1.0); }'
+  });
+  skyMesh = new THREE.Mesh(geo, mat);
+  scene.add(skyMesh);
 
-  for (let i = 0; i < 45; i++) {
-    const angle = Math.random() * Math.PI * 2;
-    const dist = 50 + Math.random() * 150;
-    const h = 20 + Math.random() * 70;
-    const w = 16 + Math.random() * 20;
-    const building = new THREE.Mesh(
-      new THREE.BoxGeometry(w, h, w),
-      new THREE.MeshLambertMaterial({ color: new THREE.Color().setHSL(0.6, 0.1, 0.25 + Math.random() * 0.4) })
-    );
-    building.position.set(Math.cos(angle) * dist, h / 2, Math.sin(angle) * dist);
-    building.castShadow = building.receiveShadow = true;
-    if (getDistanceFromRoad(city.x + building.position.x, city.z + building.position.z) > 16) {
-      group.add(building);
-    }
+  const starGeo = new THREE.BufferGeometry();
+  const pos = new Float32Array(1800 * 3);
+  for (let i = 0; i < 1800; i++) {
+    const th = Math.random() * Math.PI * 2;
+    const ph = Math.acos(Math.random() * 0.95);
+    const r = 4200;
+    pos[i * 3] = Math.sin(ph) * Math.cos(th) * r;
+    pos[i * 3 + 1] = Math.cos(ph) * r;
+    pos[i * 3 + 2] = Math.sin(ph) * Math.sin(th) * r;
   }
+  starGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 9, sizeAttenuation: true, transparent: true, opacity: 0 }));
+  scene.add(stars);
 
-  const station = new THREE.Mesh(new THREE.BoxGeometry(22, 9, 15), new THREE.MeshLambertMaterial({ color: 0xef4444 }));
-  station.position.set(26, 4.5, -26);
-  group.add(station);
-
-  group.add(createTextSprite(city.n));
-  scene.add(group);
-});
-
-// Mežu masīvs
-const treeTrunkGeo = new THREE.CylinderGeometry(0.5, 0.7, 6, 6);
-const treeLeavesGeo = new THREE.ConeGeometry(4, 12, 6);
-const treeCount = 2500;
-const treesInst = new THREE.InstancedMesh(treeLeavesGeo, new THREE.MeshLambertMaterial({ color: 0x14532d }), treeCount);
-const trunksInst = new THREE.InstancedMesh(treeTrunkGeo, new THREE.MeshLambertMaterial({ color: 0x451a03 }), treeCount);
-
-let treePlaced = 0;
-const matrix = new THREE.Matrix4();
-while (treePlaced < treeCount) {
-  const x = (Math.random() - 0.5) * 10000;
-  const z = (Math.random() - 0.5) * 10000;
-  if (getDistanceFromRoad(x, z) < 20 || CITIES.some(c => Math.hypot(c.x - x, c.z - z) < 220)) continue;
-  const scale = 0.8 + Math.random() * 0.8;
-  matrix.makeScale(scale, scale, scale).setPosition(x, 6 * scale, z);
-  treesInst.setMatrixAt(treePlaced, matrix);
-  matrix.makeScale(scale, scale, scale).setPosition(x, 3 * scale, z);
-  trunksInst.setMatrixAt(treePlaced, matrix);
-  treePlaced++;
-}
-scene.add(treesInst, trunksInst);
-
-/* --- TRANSPORTLĪDZEKĻA MODELIS UN PIEKABE --- */
-const truckGroup = new THREE.Group();
-const matCab = new THREE.MeshStandardMaterial({ color: playerState.color, roughness: 0.2, metalness: 0.4 });
-const matChassis = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.8 });
-const matGlass = new THREE.MeshPhysicalMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.7, roughness: 0.1, transmission: 0.95 });
-const matWheel = new THREE.MeshLambertMaterial({ color: 0x18181b });
-
-const cab = new THREE.Mesh(new THREE.BoxGeometry(2.8, 2.8, 3.2), matCab);
-cab.position.set(0, 2.4, 3.6);
-cab.castShadow = true;
-truckGroup.add(cab);
-
-const windshield = new THREE.Mesh(new THREE.BoxGeometry(2.5, 1.3, 0.1), matGlass);
-windshield.position.set(0, 3.0, 5.21);
-truckGroup.add(windshield);
-
-const chassis = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.0, 9.0), matChassis);
-chassis.position.set(0, 0.95, 0.5);
-chassis.castShadow = true;
-truckGroup.add(chassis);
-
-const trailerMesh = new THREE.Mesh(new THREE.BoxGeometry(3.0, 3.6, 12), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3 }));
-trailerMesh.position.set(0, 2.9, -6.0);
-trailerMesh.castShadow = true;
-truckGroup.add(trailerMesh);
-
-const wheelGeo = new THREE.CylinderGeometry(0.62, 0.62, 0.5, 18);
-const wheelPositions = [[-1.45, 4.0], [1.45, 4.0], [-1.45, -1.0], [1.45, -1.0], [-1.45, -8.0], [1.45, -8.0], [-1.45, -9.5], [1.45, -9.5]];
-wheelPositions.forEach(([x, z]) => {
-  const wheel = new THREE.Mesh(wheelGeo, matWheel);
-  wheel.rotation.z = Math.PI / 2;
-  wheel.position.set(x, 0.62, z);
-  wheel.castShadow = true;
-  truckGroup.add(wheel);
-});
-
-scene.add(truckGroup);
-
-const headlightL = new THREE.SpotLight(0xfef08a, 0, 180, Math.PI / 4, 0.5);
-const headlightR = new THREE.SpotLight(0xfef08a, 0, 180, Math.PI / 4, 0.5);
-headlightL.position.set(-1.1, 2.5, 5.2);
-headlightR.position.set(1.1, 2.5, 5.2);
-headlightL.target.position.set(-1.1, 0, 50);
-headlightR.target.position.set(1.1, 0, 50);
-truckGroup.add(headlightL, headlightL.target, headlightR, headlightR.target);
-
-// AI Satiksmes sistēma
-const trafficVehicles = [];
-for (let i = 0; i < 40; i++) {
-  const mesh = new THREE.Mesh(
-    new THREE.BoxGeometry(2.6, 1.7, 5.4),
-    new THREE.MeshLambertMaterial({ color: new THREE.Color().setHSL(Math.random(), 0.75, 0.5) })
+  moon = new THREE.Mesh(
+    new THREE.SphereGeometry(70, 16, 12),
+    new THREE.MeshBasicMaterial({ color: 0xf1f5f9 })
   );
-  mesh.position.y = 0.85;
-  mesh.castShadow = true;
-  scene.add(mesh);
-  trafficVehicles.push({
-    mesh, segment: ROADS[i % ROADS.length], progress: Math.random(),
-    direction: i % 2 === 0 ? 1 : -1, speed: 15 + Math.random() * 12
+  moon.position.set(1200, 1500, -2000);
+  scene.add(moon);
+}
+
+function buildGround() {
+  ground = new THREE.Mesh(new THREE.PlaneGeometry(CFG.worldSize, CFG.worldSize), MAT.ground);
+  ground.rotation.x = -Math.PI / 2;
+  ground.receiveShadow = true;
+  scene.add(ground);
+
+  const grid = new THREE.GridHelper(CFG.worldSize, 60, 0x1e293b, 0x141d2b);
+  grid.position.y = 0.02;
+  grid.material.opacity = 0.35;
+  grid.material.transparent = true;
+  scene.add(grid);
+}
+
+function buildMountains() {
+  const g = new THREE.Group();
+  for (let i = 0; i < 46; i++) {
+    const a = (i / 46) * Math.PI * 2 + rand(-0.05, 0.05);
+    const r = rand(5600, 6600);
+    const h = rand(320, 880);
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(rand(300, 620), h, 5), MAT.mountain);
+    cone.position.set(Math.cos(a) * r, h / 2 - 30, Math.sin(a) * r);
+    cone.rotation.y = Math.random() * Math.PI;
+    g.add(cone);
+  }
+  scene.add(g);
+}
+
+/* --- Ceļi ---------------------------------------------------------------- */
+function buildRoads() {
+  const dashMats = [MAT.line, MAT.lineEdge];
+  for (const [i, j] of ROADS) {
+    const A = CITIES[i], B = CITIES[j];
+    const dx = B.x - A.x, dz = B.z - A.z;
+    const len = Math.hypot(dx, dz);
+    const ang = Math.atan2(dx, dz);
+
+    const road = new THREE.Mesh(new THREE.BoxGeometry(CFG.roadWidth, 0.2, len), MAT.road);
+    road.position.set((A.x + B.x) / 2, 0.06, (A.z + B.z) / 2);
+    road.rotation.y = ang;
+    road.receiveShadow = true;
+    scene.add(road);
+
+    const shoulder = new THREE.Mesh(new THREE.BoxGeometry(CFG.roadWidth + 12, 0.1, len), MAT.mountain);
+    shoulder.position.set(road.position.x, 0.03, road.position.z);
+    shoulder.rotation.y = ang;
+    shoulder.receiveShadow = true;
+    scene.add(shoulder);
+
+    const count = Math.floor(len / 20);
+    for (let k = 0; k < 3; k++) {
+      const off = [-CFG.laneOffset, 0, CFG.laneOffset][k];
+      const mat = k === 1 ? MAT.lineEdge : MAT.line;
+      const inst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.34, 0.04, 5.5), mat, count);
+      const m = new THREE.Matrix4();
+      const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ang, 0));
+      const nx = Math.cos(ang), nz = -Math.sin(ang);
+      for (let d = 0; d < count; d++) {
+        const t = (d + 0.5) / count;
+        m.compose(
+          new THREE.Vector3(A.x + dx * t + nx * off, 0.19, A.z + dz * t + nz * off),
+          q, new THREE.Vector3(1, 1, 1)
+        );
+        inst.setMatrixAt(d, m);
+      }
+      scene.add(inst);
+    }
+    roadSegments.push([A.x, A.z, B.x, B.z]);
+  }
+}
+
+function distToRoad(x, z) {
+  let best = 1e9;
+  for (const [ax, az, bx, bz] of roadSegments) {
+    const l2 = (bx - ax) ** 2 + (bz - az) ** 2;
+    if (!l2) continue;
+    let t = ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / l2;
+    t = clamp(t, 0, 1);
+    const d = Math.hypot(x - (ax + t * (bx - ax)), z - (az + t * (bz - az)));
+    if (d < best) best = d;
+  }
+  return best;
+}
+
+/* --- Pilsētas ------------------------------------------------------------ */
+function labelSprite(text, sub) {
+  const c = document.createElement('canvas');
+  c.width = 640; c.height = 200;
+  const g = c.getContext('2d');
+  g.font = 'bold 76px Segoe UI, sans-serif';
+  g.textAlign = 'center';
+  g.lineWidth = 12;
+  g.strokeStyle = 'rgba(0,0,0,.85)';
+  g.strokeText(text, 320, 92);
+  g.fillStyle = '#fff';
+  g.fillText(text, 320, 92);
+  if (sub) {
+    g.font = 'bold 40px Segoe UI, sans-serif';
+    g.strokeStyle = 'rgba(0,0,0,.8)';
+    g.strokeText(sub, 320, 152);
+    g.fillStyle = '#6ee7b7';
+    g.fillText(sub, 320, 152);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
+  sp.scale.set(96, 30, 1);
+  sp.position.y = 96;
+  return sp;
+}
+
+function buildCities() {
+  CITIES.forEach((city, idx) => {
+    const group = new THREE.Group();
+    group.position.set(city.x, 0, city.z);
+    cityGroups.push(group);
+
+    // Ietve
+    const pad = new THREE.Mesh(new THREE.CylinderGeometry(CFG.cityRadius, CFG.cityRadius, 0.12, 40), MAT.mountain);
+    pad.position.y = 0.04;
+    pad.receiveShadow = true;
+    group.add(pad);
+
+    // Ēkas
+    for (let i = 0; i < 34; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = rand(56, CFG.cityRadius - 34);
+      const bx = Math.cos(a) * r, bz = Math.sin(a) * r;
+      if (distToRoad(city.x + bx, city.z + bz) < 18) continue;
+      const h = rand(16, 78) * (idx === 0 ? 1.15 : 1);
+      const w = rand(14, 24);
+      const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, w), MAT.building);
+      b.position.set(bx, h / 2, bz);
+      b.castShadow = b.receiveShadow = true;
+      group.add(b);
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(w * 0.7, 2, w * 0.7), MAT.chassis);
+      roof.position.set(bx, h + 1, bz);
+      group.add(roof);
+      if (Math.random() < 0.5) {
+        const win = new THREE.Mesh(new THREE.BoxGeometry(w * 0.82, h * 0.5, 0.4), MAT.glass);
+        win.position.set(bx + Math.cos(a) * (w / 2 + 0.2), h * 0.62, bz + Math.sin(a) * (w / 2 + 0.2));
+        win.rotation.y = -a + Math.PI / 2;
+        group.add(win);
+      }
+    }
+
+    // Ielu apgaismojums
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2;
+      const r = 44;
+      const px = Math.cos(a) * r, pz = Math.sin(a) * r;
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.36, 11, 6), MAT.chassis);
+      pole.position.set(px, 5.5, pz);
+      group.add(pole);
+      const head = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.42, 1.1), MAT.lamp);
+      head.position.set(px * 0.94, 11, pz * 0.94);
+      group.add(head);
+      streetLights.push({ mesh: head, x: city.x + px, z: city.z + pz, on: false });
+    }
+
+    // POI
+    addPOI('depot', city.x + 62, city.z - 52, idx, 'Kravu terminālis');
+    addPOI('depot', city.x - 66, city.z + 48, idx, 'Noliktava');
+    addPOI('fuel', city.x + 92, city.z + 74, idx, 'Degvielas uzpilde');
+    addPOI('service', city.x - 96, city.z - 72, idx, 'Serviss');
+    addPOI('garage', city.x + 26, city.z + 96, idx, 'Garāža');
+    addPOI('dealer', city.x - 30, city.z - 100, idx, 'Autocentrs');
+
+    group.add(labelSprite(city.n, city.country));
+    scene.add(group);
   });
 }
 
-let beaconMesh = null;
-function updateBeacon() {
-  if (beaconMesh) { scene.remove(beaconMesh); beaconMesh = null; }
-  if (playerState.job) {
-    const targetCity = CITIES[playerState.job.to];
-    beaconMesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(14, 14, 700, 16, 1, true),
-      new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.55, side: THREE.DoubleSide })
+function addPOI(type, x, z, cityIdx, label) {
+  const g = new THREE.Group();
+  g.position.set(x, 0, z);
+
+  const mat = { fuel: MAT.poiFuel, service: MAT.poiService, depot: MAT.poiDepot, garage: MAT.poiGarage, dealer: MAT.chrome }[type];
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(11, 11, 0.4, 20), mat);
+  base.position.y = 0.2;
+  g.add(base);
+
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(13, 0.5, 8, 30), mat);
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.35;
+  g.add(ring);
+
+  if (type === 'fuel') {
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(18, 0.6, 12), MAT.poiFuel);
+    roof.position.y = 7;
+    g.add(roof);
+    for (const sx of [-7, 7]) {
+      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 7, 6), MAT.chassis);
+      p.position.set(sx, 3.5, 0);
+      g.add(p);
+    }
+    const pump = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.4, 1.0), MAT.chrome);
+    pump.position.set(0, 1.3, 0);
+    g.add(pump);
+  } else if (type === 'service') {
+    const hangar = new THREE.Mesh(new THREE.BoxGeometry(22, 9, 15), MAT.poiService);
+    hangar.position.set(0, 4.5, -9);
+    g.add(hangar);
+  } else if (type === 'depot') {
+    for (let i = 0; i < 3; i++) {
+      const cont = new THREE.Mesh(new THREE.BoxGeometry(12, 2.7, 2.6), i % 2 ? MAT.poiDepot : MAT.chassis);
+      cont.position.set(rand(-14, 14), 1.4, -18 - i * 3.2);
+      g.add(cont);
+    }
+  } else if (type === 'garage') {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(20, 8, 16), MAT.poiGarage);
+    b.position.set(0, 4, -10);
+    g.add(b);
+  } else if (type === 'dealer') {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(26, 11, 18), MAT.glass);
+    b.position.set(0, 5.5, -12);
+    g.add(b);
+  }
+
+  const beacon = new THREE.Mesh(
+    new THREE.CylinderGeometry(2.2, 2.2, 42, 10, 1, true),
+    new THREE.MeshBasicMaterial({ color: mat.color, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false })
+  );
+  beacon.position.y = 21;
+  g.add(beacon);
+
+  scene.add(g);
+  const poi = { type, x, z, cityIdx, label, group: g, beacon, active: true };
+  pois.push(poi);
+  return poi;
+}
+
+/* --- Mežs ---------------------------------------------------------------- */
+function buildForest() {
+  const COUNT = 2200;
+  const trunkGeo = new THREE.CylinderGeometry(0.5, 0.75, 7, 5);
+  const leafGeo = new THREE.ConeGeometry(4.4, 13, 6);
+  const trunks = new THREE.InstancedMesh(trunkGeo, MAT.trunk, COUNT);
+  const leaves = new THREE.InstancedMesh(leafGeo, MAT.leaf, COUNT);
+  const leaves2 = new THREE.InstancedMesh(leafGeo, MAT.leaf2, Math.floor(COUNT * 0.4));
+  const m = new THREE.Matrix4();
+  let placed = 0, placed2 = 0, guard = 0;
+
+  while (placed < COUNT && guard < COUNT * 12) {
+    guard++;
+    const x = rand(-5000, 5000);
+    const z = rand(-4200, 6400);
+    if (distToRoad(x, z) < 22) continue;
+    if (CITIES.some(c => dist2(c.x, c.z, x, z) < CFG.cityRadius + 12)) continue;
+    const s = rand(0.7, 1.6);
+    m.makeScale(s, s, s).setPosition(x, 3.5 * s, z);
+    trunks.setMatrixAt(placed, m);
+    if (placed2 < leaves2.count && Math.random() < 0.4) {
+      m.makeScale(s * 0.9, s * 1.1, s * 0.9).setPosition(x, 8 * s, z);
+      leaves2.setMatrixAt(placed2++, m);
+    } else {
+      m.makeScale(s, s, s).setPosition(x, 8.5 * s, z);
+      leaves.setMatrixAt(placed, m);
+    }
+    placed++;
+  }
+  trunks.castShadow = leaves.castShadow = true;
+  scene.add(trunks, leaves, leaves2);
+}
+
+/* --- Laikapstākļu daļiņas ------------------------------------------------- */
+function buildWeather() {
+  const mk = (color, size, count, speed) => {
+    const geo = new THREE.BufferGeometry();
+    const pos = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      pos[i * 3] = rand(-120, 120);
+      pos[i * 3 + 1] = rand(0, 90);
+      pos[i * 3 + 2] = rand(-120, 120);
+    }
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const pts = new THREE.Points(geo, new THREE.PointsMaterial({
+      color, size, transparent: true, opacity: 0, depthWrite: false
+    }));
+    pts.userData.speed = speed;
+    pts.visible = false;
+    scene.add(pts);
+    return pts;
+  };
+  rainSys = mk(0xa5c7e8, 0.55, 2600, 95);
+  snowSys = mk(0xffffff, 0.9, 1400, 18);
+}
+
+/* --- Transportlīdzeklis -------------------------------------------------- */
+function buildTruck() {
+  truck = new THREE.Group();
+  tractorBody = new THREE.Group();
+  truck.add(tractorBody);
+
+  // Rāmis
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.5, 11.4), MAT.chassis);
+  frame.position.set(0, 0.98, 0.6);
+  frame.castShadow = true;
+  tractorBody.add(frame);
+
+  // Kabīne
+  cabMesh = new THREE.Mesh(new THREE.BoxGeometry(2.86, 2.9, 3.3), MAT.cab);
+  cabMesh.position.set(0, 2.55, 3.7);
+  cabMesh.castShadow = true;
+  tractorBody.add(cabMesh);
+
+  // Guļamtelpa
+  const sleeper = new THREE.Mesh(new THREE.BoxGeometry(2.86, 2.5, 1.5), MAT.cab);
+  sleeper.position.set(0, 2.35, 1.5);
+  sleeper.castShadow = true;
+  tractorBody.add(sleeper);
+
+  // Vējstikls un sānu logi
+  const glassF = new THREE.Mesh(new THREE.BoxGeometry(2.5, 1.35, 0.12), MAT.glass);
+  glassF.position.set(0, 3.05, 5.36);
+  tractorBody.add(glassF);
+  for (const sx of [-1.45, 1.45]) {
+    const gs = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.0, 1.7), MAT.glass);
+    gs.position.set(sx, 2.95, 3.9);
+    tractorBody.add(gs);
+  }
+
+  // Bumperis un restes
+  const bumper = new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.75, 0.5), MAT.chrome);
+  bumper.position.set(0, 1.15, 5.35);
+  tractorBody.add(bumper);
+  for (let i = 0; i < 5; i++) {
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.9, 0.16), MAT.chrome);
+    bar.position.set(-1.1 + i * 0.55, 1.95, 5.34);
+    tractorBody.add(bar);
+  }
+
+  // Spoguļi
+  for (const sx of [-1.62, 1.62]) {
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.55), MAT.chassis);
+    arm.position.set(sx, 3.5, 5.0);
+    tractorBody.add(arm);
+    const mir = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.5, 0.3), MAT.chassis);
+    mir.position.set(sx * 1.02, 3.4, 4.7);
+    tractorBody.add(mir);
+  }
+
+  // Izplūdes
+  for (const sx of [-1.2, 1.2]) {
+    const stack = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 3.1, 8), MAT.chrome);
+    stack.position.set(sx, 3.0, 0.9);
+    tractorBody.add(stack);
+  }
+
+  // Lukturi
+  const lampGeo = new THREE.BoxGeometry(0.62, 0.34, 0.12);
+  const lampL = new THREE.Mesh(lampGeo, MAT.lamp);
+  lampL.position.set(-0.9, 1.62, 5.62);
+  const lampR = new THREE.Mesh(lampGeo, MAT.lamp);
+  lampR.position.set(0.9, 1.62, 5.62);
+  tractorBody.add(lampL, lampR);
+  const tail = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.22, 0.1), MAT.red);
+  tail.position.set(0, 1.4, -5.0);
+  tractorBody.add(tail);
+
+  // Riteņi
+  const wheelGeo = new THREE.CylinderGeometry(CFG.wheelRadius, CFG.wheelRadius, 0.56, 16);
+  const rimGeo = new THREE.CylinderGeometry(0.27, 0.27, 0.6, 12);
+  const axlePos = [[-1.22, 4.35], [1.22, 4.35], [-1.22, -1.15], [1.22, -1.15], [-1.22, -3.3], [1.22, -3.3]];
+  for (const [sx, sz] of axlePos) {
+    const w = new THREE.Mesh(wheelGeo, MAT.wheel);
+    w.rotation.z = Math.PI / 2;
+    w.position.set(sx, CFG.wheelRadius, sz);
+    w.castShadow = true;
+    tractorBody.add(w);
+    const r = new THREE.Mesh(rimGeo, MAT.rim);
+    r.rotation.z = Math.PI / 2;
+    r.position.set(sx * 1.05, CFG.wheelRadius, sz);
+    tractorBody.add(r);
+  }
+
+  // Piekabe
+  trailerGroup = new THREE.Group();
+  const box = new THREE.Mesh(new THREE.BoxGeometry(2.98, 3.5, 13.4), MAT.trailer);
+  box.position.set(0, 2.6, -6.6);
+  box.castShadow = true;
+  trailerGroup.add(box);
+  const tframe = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.34, 13.6), MAT.chassis);
+  tframe.position.set(0, 0.8, -6.6);
+  trailerGroup.add(tframe);
+  for (const [sx, sz] of [[-1.2, -9.6], [1.2, -9.6], [-1.2, -11.3], [1.2, -11.3]]) {
+    const w = new THREE.Mesh(wheelGeo, MAT.wheel);
+    w.rotation.z = Math.PI / 2;
+    w.position.set(sx, CFG.wheelRadius, sz);
+    trailerGroup.add(w);
+  }
+  const tmark = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.06, 12.4), MAT.poiDepot);
+  tmark.position.set(0, 4.4, -6.6);
+  trailerGroup.add(tmark);
+  truck.add(trailerGroup);
+
+  // Lukturi
+  for (const sx of [-0.9, 0.9]) {
+    const sl = new THREE.SpotLight(0xfff7d0, 0, 170, Math.PI / 4.6, 0.55, 1.4);
+    sl.position.set(sx, 1.7, 5.7);
+    sl.target.position.set(sx, 0.2, 60);
+    tractorBody.add(sl, sl.target);
+    headlights.push(sl);
+  }
+
+  truck.position.set(S.x, 0, S.z);
+  truck.rotation.y = S.heading;
+  scene.add(truck);
+}
+
+function applyPaint() {
+  MAT.cab.color.setHex(COLORS[S.colorIndex].hex);
+}
+
+/* ==========================================================================
+   08 — SATIKSMES AI
+   ========================================================================== */
+function buildTraffic() {
+  const palette = [0xdc2626, 0x2563eb, 0xf8fafc, 0x111827, 0xf59e0b, 0x0d9488, 0x7c3aed, 0x94a3b8];
+  for (let i = 0; i < CFG.trafficMax; i++) {
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(
+      new THREE.BoxGeometry(2.1, 1.35, 4.6),
+      new THREE.MeshLambertMaterial({ color: pick(palette) })
     );
-    beaconMesh.position.set(targetCity.x, 350, targetCity.z);
-    scene.add(beaconMesh);
+    body.position.y = 0.95;
+    body.castShadow = true;
+    g.add(body);
+    const cab = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.85, 2.2), MAT.glass);
+    cab.position.set(0, 1.9, -0.2);
+    g.add(cab);
+    g.visible = false;
+    scene.add(g);
+
+    traffic.push({
+      mesh: g, seg: null, t: 0, dir: 1, lane: pick([-1, 1]),
+      speed: rand(14, 26), active: false, cool: 0
+    });
   }
 }
-updateBeacon();
 
-/* --- SPĒLES VADĪBA UN SIMULĀCIJAS LOĢIKA --- */
-const keys = {};
-let isStarted = false;
-let cameraMode = 0;
-let vehicleSpeed = 0;
-let steeringAngle = 0;
-let timeOfDay = 0.25;
-let fineCooldown = 0;
-let mmZoom = 0.08;
-const clock = new THREE.Clock();
+function spawnTraffic(v) {
+  const seg = pick(ROADS);
+  const A = CITIES[seg[0]], B = CITIES[seg[1]];
+  const len = dist2(A.x, A.z, B.x, B.z);
+  const t = Math.random();
+  if (dist2(A.x + (B.x - A.x) * t, A.z + (B.z - A.z) * t, S.x, S.z) < 55) return;
+  v.seg = seg; v.t = t; v.dir = Math.random() < 0.5 ? 1 : -1;
+  v.speed = rand(13, 27); v.active = true; v.mesh.visible = true;
+  placeTraffic(v);
+}
 
-window.addEventListener("keydown", e => {
-  if (document.activeElement.id === "chat-input") {
-    if (e.key === "Enter") sendChatMessage();
+function placeTraffic(v) {
+  const A = CITIES[v.seg[0]], B = CITIES[v.seg[1]];
+  const dx = B.x - A.x, dz = B.z - A.z;
+  const len = Math.hypot(dx, dz);
+  const nx = Math.cos(Math.atan2(dx, dz)), nz = -Math.sin(Math.atan2(dx, dz));
+  const off = v.lane * CFG.laneOffset * (v.dir > 0 ? 1 : -1);
+  v.mesh.position.set(A.x + dx * v.t + nx * off, 0, A.z + dz * v.t + nz * off);
+  v.mesh.rotation.y = Math.atan2(dx * v.dir, dz * v.dir);
+}
+
+function updateTraffic(dt) {
+  const wanted = Math.round(CFG.trafficMax * (S.settings.traffic / 100));
+  for (const v of traffic) {
+    if (!v.active) {
+      v.cool -= dt;
+      if (v.cool <= 0 && traffic.filter(x => x.active).length < wanted) spawnTraffic(v);
+      continue;
+    }
+    if (!v.seg) { v.active = false; continue; }
+    const A = CITIES[v.seg[0]], B = CITIES[v.seg[1]];
+    const len = dist2(A.x, A.z, B.x, B.z) || 1;
+    v.t += v.dir * v.speed * dt / len;
+    if (v.t > 1 || v.t < 0) {
+      v.t = clamp(v.t, 0, 1);
+      // Turpina pa citu ceļu
+      const options = ROADS.filter(r => (r[0] === v.seg[1] && v.dir > 0) || (r[1] === v.seg[0] && v.dir < 0));
+      if (options.length) {
+        const nx = pick(options);
+        v.seg = v.dir > 0 ? nx : [nx[1], nx[0]];
+        v.t = v.dir > 0 ? 0 : 1;
+        v.dir = v.dir > 0 ? 1 : -1;
+        if (v.dir < 0) { v.seg = [v.seg[1], v.seg[0]]; v.t = 0; }
+      } else {
+        v.active = false; v.mesh.visible = false; v.cool = rand(2, 8);
+        continue;
+      }
+    }
+    placeTraffic(v);
+    if (dist2(v.mesh.position.x, v.mesh.position.z, S.x, S.z) > 900) {
+      v.active = false; v.mesh.visible = false; v.cool = rand(1, 5);
+    }
+  }
+}
+
+/* ==========================================================================
+   09 — POLICIJA UN SODI
+   ========================================================================== */
+const enforcement = { speedTimer: 0, lastFine: 0, cameras: [] };
+
+function buildCameras() {
+  ROADS.forEach(([i, j]) => {
+    const A = CITIES[i], B = CITIES[j];
+    const t = rand(0.3, 0.7);
+    enforcement.cameras.push({
+      x: A.x + (B.x - A.x) * t, z: A.z + (B.z - A.z) * t,
+      cool: 0, limit: 88
+    });
+  });
+}
+
+function updateEnforcement(dt) {
+  const kmh = Math.abs(S.speed) * 3.6;
+  const inCity = nearestCity() >= 0;
+
+  for (const cam of enforcement.cameras) {
+    cam.cool = Math.max(0, cam.cool - dt);
+    if (cam.cool > 0) continue;
+    if (dist2(cam.x, cam.z, S.x, S.z) < 16 && kmh > cam.limit) {
+      cam.cool = 30;
+      const fine = Math.round((kmh - cam.limit) * 4 * diff().fine);
+      applyFine(fine, 'Fotoradars');
+    }
+  }
+
+  if (inCity && kmh > 72) {
+    enforcement.speedTimer += dt;
+    if (enforcement.speedTimer > 3 && Date.now() - enforcement.lastFine > 8000) {
+      enforcement.lastFine = Date.now();
+      enforcement.speedTimer = 0;
+      applyFine(Math.round(120 * diff().fine), 'Ātruma pārsniegšana pilsētā');
+    }
+  } else {
+    enforcement.speedTimer = Math.max(0, enforcement.speedTimer - dt * 0.6);
+  }
+}
+
+function applyFine(amount, reason) {
+  S.money = Math.max(-5000, S.money - amount);
+  S.stats.fines += amount;
+  S.reputation = clamp(S.reputation - 1.5, 0, 100);
+  Audio2.error();
+  notify(`Sods ${money(amount)} — ${reason}`, 'bad', 3200);
+  log(`Sods ${money(amount)}: ${reason}`, 'r');
+}
+
+/* ==========================================================================
+   10 — LAIKAPSTĀKĻI
+   ========================================================================== */
+const WEATHER_TYPES = ['clear', 'cloudy', 'rain', 'storm', 'fog', 'snow'];
+
+function updateWeather(dt) {
+  const w = S.weather;
+  if (S.settings.weather) {
+    w.timer -= dt;
+    if (w.timer <= 0) {
+      w.timer = rand(120, 320);
+      const opts = WEATHER_TYPES.filter(t => t !== w.type);
+      w.target = pick(opts);
+    }
+  }
+  w.intensity = damp(w.intensity, w.target === w.type ? 1 : 0, 0.6, dt);
+  if (w.intensity < 0.02 && w.target !== w.type) w.type = w.target;
+
+  const heavy = w.type === 'storm' ? 1 : w.type === 'rain' ? 0.6 : 0;
+  w.wet = damp(w.wet, heavy + (w.type === 'snow' ? 0.35 : 0), 0.5, dt);
+
+  rainSys.visible = w.type === 'rain' || w.type === 'storm';
+  snowSys.visible = w.type === 'snow';
+  rainSys.material.opacity = damp(rainSys.material.opacity, rainSys.visible ? 0.5 * (w.type === 'storm' ? 1.4 : 0.8) : 0, 1, dt);
+  snowSys.material.opacity = damp(snowSys.material.opacity, snowSys.visible ? 0.75 : 0, 1, dt);
+
+  for (const sys of [rainSys, snowSys]) {
+    if (!sys.visible) continue;
+    const p = sys.geometry.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      p.array[i * 3 + 1] -= sys.userData.speed * dt;
+      if (p.array[i * 3 + 1] < 0) {
+        p.array[i * 3] = rand(-120, 120);
+        p.array[i * 3 + 1] = rand(60, 95);
+        p.array[i * 3 + 2] = rand(-120, 120);
+      }
+    }
+    p.needsUpdate = true;
+    sys.position.set(S.x, 0, S.z);
+  }
+}
+
+/* ==========================================================================
+   11 — FIZIKA
+   ========================================================================== */
+function gearRatio() {
+  if (S.gear === 0) return 0;
+  if (S.gear === -1) return CFG.reverseRatio;
+  return CFG.gearRatios[S.gear] || 0;
+}
+
+function torqueAt(rpm) {
+  const peak = CFG.peakTorqueRpm;
+  const norm = rpm < peak
+    ? clamp((rpm - CFG.idleRpm) / (peak - CFG.idleRpm), 0.35, 1)
+    : clamp(1 - (rpm - peak) / (CFG.maxRpm - peak) * 0.45, 0.55, 1);
+  return CFG.maxTorque * norm * (1 + S.upgrades.engine * 0.16) * (1 - S.wear.engine * 0.0022);
+}
+
+function totalMass() {
+  let m = CFG.truckMass;
+  if (S.trailer.attached) m += CFG.trailerMass;
+  if (S.job) m += S.job.weight;
+  return m;
+}
+
+function gripLevel() {
+  let g = 1.0;
+  g -= S.weather.wet * 0.32;
+  if (S.weather.type === 'snow') g -= 0.2;
+  g -= S.wear.tires * 0.0018;
+  g += S.upgrades.tires * 0.045;
+  return clamp(g, 0.35, 1.35);
+}
+
+function updatePhysics(dt) {
+  const p = S.physics;
+  const mass = totalMass();
+  const onRoad = distToRoad(S.x, S.z) < CFG.roadWidth * 0.6;
+  const grip = gripLevel() * (onRoad ? 1 : 0.62);
+
+  // Pārnesumu izvēle
+  if (S.settings.auto) autoShift(dt);
+
+  const ratio = gearRatio();
+  const wheelRpm = Math.abs(S.speed) / (2 * Math.PI * CFG.wheelRadius) * 60;
+
+  // RPM
+  if (S.gear === 0) {
+    S.rpm = damp(S.rpm, CFG.idleRpm + S.throttle * 700, 4, dt);
+  } else {
+    const target = wheelRpm * ratio * CFG.finalDrive;
+    S.rpm = damp(S.rpm, clamp(Math.max(target, CFG.idleRpm), CFG.idleRpm, CFG.maxRpm), 9, dt);
+  }
+
+  // Griezes moments
+  const torque = torqueAt(S.rpm) * S.throttle * (S.gear === 0 ? 0 : 1);
+  let force = ratio ? torque * ratio * CFG.finalDrive / CFG.wheelRadius : 0;
+  if (S.gear === -1) force = -force;
+
+  // Pretestības
+  const drag = 0.5 * CFG.airDensity * CFG.dragArea * S.speed * Math.abs(S.speed);
+  const roll = CFG.rollingCoeff * mass * CFG.gravity * (onRoad ? 1 : 3.2);
+  const grade = 0;
+
+  // Bremzēšana
+  const airFactor = clamp(S.air / 100, 0, 1) * (1 + S.upgrades.brakes * 0.09) * (1 - S.wear.brakes * 0.0018);
+  const brakeForce = S.brake * CFG.brakeForceMax * mass * CFG.gravity * airFactor;
+  const handForce = S.handbrake * CFG.handbrakeForce * mass * CFG.gravity * airFactor;
+
+  let accel = (force - drag - Math.sign(S.speed) * roll) / mass;
+  accel -= Math.sign(S.speed) * (brakeForce + handForce) / mass;
+
+  // Saķeres ierobežojums
+  const maxAccel = grip * CFG.gravity * 0.9;
+  if (Math.abs(accel) > maxAccel) {
+    p.wheelSpin = clamp((Math.abs(accel) - maxAccel) / 6, 0, 1);
+    accel = Math.sign(accel) * maxAccel;
+  } else {
+    p.wheelSpin = damp(p.wheelSpin, 0, 6, dt);
+  }
+
+  // Dzinēja bremze
+  if (!S.throttle && S.gear !== 0 && Math.abs(S.speed) > 1) {
+    accel -= Math.sign(S.speed) * CFG.engineBrake * (0.4 + S.gear * 0.06);
+  }
+
+  S.speed += accel * dt;
+
+  // Pretestības apstāšanās
+  if (!S.throttle && Math.abs(S.speed) < 0.6) S.speed = damp(S.speed, 0, 6, dt);
+
+  // Ātruma griesti
+  const maxSpeed = onRoad ? 34 + S.upgrades.engine * 2.6 : 11;
+  S.speed = clamp(S.speed, -7, maxSpeed);
+
+  // Kruīza kontrole
+  if (S.cruise !== null && S.gear !== 0) {
+    const target = S.cruise;
+    if (S.speed < target - 0.4) S.throttle = Math.max(S.throttle, 0.55);
+    else if (S.speed > target + 0.6) S.throttle = 0;
+  }
+
+  // Stūrēšana
+  const speedFactor = clamp(1 - Math.abs(S.speed) / 46, 0.22, 1);
+  const maxSteer = CFG.steerMax * speedFactor;
+  S.steer = damp(S.steer, S.steerTarget * maxSteer, CFG.steerRate * 3, dt);
+  if (!S.steerTarget) S.steer = damp(S.steer, 0, CFG.steerReturn * 2, dt);
+
+  const yawRate = S.steer * S.speed * 0.14 * (1 / (1 + totalMass() / 26000));
+  S.heading = wrapAngle(S.heading + yawRate * dt);
+
+  // Kustība
+  const fx = Math.sin(S.heading), fz = Math.cos(S.heading);
+  const nx = S.x + fx * S.speed * dt;
+  const nz = S.z + fz * S.speed * dt;
+  const moved = Math.hypot(nx - S.x, nz - S.z);
+
+  S.x = clamp(nx, -6800, 6800);
+  S.z = clamp(nz, -4200, 7200);
+
+  // Odometrs un degviela
+  S.odometer += moved;
+  S.stats.km += moved / 1000;
+  const night = isNight();
+  if (night) S.stats.nightKm += moved / 1000;
+  const burn = moved * 0.00042 * diff().fuelBurn * (1 + S.upgrades.engine * 0.12);
+  S.fuel = Math.max(0, S.fuel - burn);
+  S.stats.fuelUsed += burn;
+
+  // Bojājumi un nodilums
+  if (!onRoad && Math.abs(S.speed) > 3) {
+    S.damage = Math.min(100, S.damage + moved * 0.006 * diff().damage);
+  }
+  S.wear.engine = Math.min(100, S.wear.engine + moved * 0.00022 * diff().wear);
+  S.wear.tires = Math.min(100, S.wear.tires + moved * 0.00055 * diff().wear * (1 + Math.abs(S.speed) / 60));
+  S.wear.brakes = Math.min(100, S.wear.brakes + S.brake * dt * 0.09 * diff().wear);
+
+  if (S.damage > 92) S.speed = damp(S.speed, 0, 1.4, dt);
+
+  // Gaisa spiediens
+  if (S.brake > 0.1) S.air = Math.max(0, S.air - CFG.airDrain * S.brake * dt);
+  else S.air = Math.min(100, S.air + CFG.airRefill * dt);
+
+  // Balstiekārta
+  const rough = onRoad ? 0.12 : 0.55;
+  p.bob = Math.sin(performance.now() * 0.009 * (1 + Math.abs(S.speed) * 0.1)) * rough * clamp(Math.abs(S.speed) / 12, 0, 1) * (1 - S.upgrades.suspension * 0.22);
+  p.bodyRoll = damp(p.bodyRoll, -S.steer * Math.abs(S.speed) * 0.028, 6, dt);
+  p.bodyPitch = damp(p.bodyPitch, -accel * 0.012, 6, dt);
+
+  // Piekabes šarnīrs
+  if (S.trailer.attached) {
+    const diffAng = wrapAngle(S.heading - S.trailer.heading);
+    const rate = clamp(Math.abs(S.speed) * 0.09, 0.4, 5);
+    S.trailer.heading = wrapAngle(S.trailer.heading + diffAng * Math.min(1, rate * dt));
+    S.trailer.articulation = wrapAngle(S.heading - S.trailer.heading);
+  }
+
+  // Ātruma rekords
+  if (Math.abs(S.speed) * 3.6 > S.stats.topSpeed) S.stats.topSpeed = Math.abs(S.speed) * 3.6;
+}
+
+function autoShift(dt) {
+  const kmh = Math.abs(S.speed) * 3.6;
+  const up = [0, 9, 19, 31, 44, 58, 72, 86, 100, 112, 122, 132, 142, 152, 162, 172];
+  const down = [0, 4, 12, 23, 36, 49, 63, 77, 91, 104, 116, 126, 136, 146, 156, 166];
+
+  if (S.gear <= 0) {
+    if (S.throttle > 0.1 && kmh < 1) { S.gear = 1; Audio2.blip(120, 0.05, 'square', 0.05); }
+    if (S.brake > 0.1 && kmh < 1 && S.gear === 0) S.gear = 0;
     return;
   }
-  keys[e.code] = true;
-  if (e.code === "KeyC") cameraMode = (cameraMode + 1) % 3;
-  if (e.code === "KeyE") handleJobInteraction();
-  if (e.code === "KeyF") refuelTruck();
-  if (e.code === "KeyR") repairTruck();
-  if (e.code === "KeyG") upgradeTruck();
-  if (e.code === "KeyB") buyGarage();
-  if (e.code === "KeyP") hireEmployee();
-  if (e.code === "KeyK") takeLoan();
-  if (e.code === "KeyT") toggleTrailer();
-  if (e.code === "KeyL") toggleLights();
-  if (e.code === "KeyV") changePaintColor();
-  if (e.code === "KeyM") mmZoom = mmZoom === 0.08 ? 0.04 : (mmZoom === 0.04 ? 0.16 : 0.08);
-  if (e.code === "KeyH") playHonk();
-});
-window.addEventListener("keyup", e => keys[e.code] = false);
-
-function showNotification(msg, duration = 3000) {
-  const n = $("notification");
-  n.textContent = msg;
-  n.style.display = "block";
-  clearTimeout(n.timer);
-  n.timer = setTimeout(() => n.style.display = "none", duration);
+  if (S.gear < 16 && kmh > up[S.gear]) { S.gear++; Audio2.blip(160, 0.045, 'square', 0.05); }
+  else if (S.gear > 1 && kmh < down[S.gear - 1]) { S.gear--; Audio2.blip(130, 0.045, 'square', 0.05); }
 }
 
-function getNearestCityIndex(radius = 220) {
-  return CITIES.findIndex(c => Math.hypot(c.x - playerState.x, c.z - playerState.z) < radius);
+/* ==========================================================================
+   12 — EKONOMIKA
+   ========================================================================== */
+const market = { city: -1, offers: [], refresh: 0 };
+
+function marketMultiplier() {
+  let m = diff().pay;
+  m *= 0.75 + (S.reputation / 100) * 0.6;
+  m *= 1 + S.level * 0.012;
+  return m;
 }
 
-function handleJobInteraction() {
-  const cityIdx = getNearestCityIndex();
-  if (!playerState.job) {
-    if (cityIdx < 0) return showNotification("Iebrauc pilsētas centrā, lai saņemtu kravu!");
-    let destIdx;
-    do { destIdx = Math.floor(Math.random() * CITIES.length); } while (destIdx === cityIdx);
-    const dist = Math.hypot(CITIES[destIdx].x - CITIES[cityIdx].x, CITIES[destIdx].z - CITIES[cityIdx].z);
-    const cargoData = CARGO_CATALOG[Math.floor(Math.random() * CARGO_CATALOG.length)];
-    playerState.job = {
-      from: cityIdx, to: destIdx,
-      cargo: cargoData.name, weight: cargoData.weight,
-      pay: Math.round(dist * cargoData.basePayPerKm / 10) * 10 + 800,
-      distance: Math.round(dist), timeLeft: Math.round(dist / 14 + 70)
-    };
-    playerState.hasTrailer = true;
-    trailerMesh.visible = true;
-    updateBeacon();
-    showNotification(`📦 Krava pieņemta: ${playerState.job.cargo} (${playerState.job.weight}kg) → ${CITIES[destIdx].n}`);
-    saveGame();
-  } else if (cityIdx === playerState.job.to) {
-    const bonus = playerState.job.timeLeft > 0 ? 1.4 : 0.75;
-    const finalPay = Math.round(playerState.job.pay * bonus);
-    playerState.money += finalPay;
-    playerState.xp += Math.round(playerState.job.distance / 5);
-    playerState.completedJobs++;
-    showNotification(`✅ Piegāde veiksmīga! Nopelnīts: €${finalPay}`);
-    playerState.job = null;
-    updateBeacon();
-    saveGame();
-  } else {
-    showNotification("Šī nav tava galamērķa pilsēta!");
+function generateOffers(cityIdx) {
+  const offers = [];
+  const pool = CARGO.filter(c => !c.adr || S.licenses.adr);
+  const count = randInt(4, 7);
+  for (let i = 0; i < count; i++) {
+    const c = pick(pool);
+    let dest;
+    do { dest = randInt(0, CITIES.length - 1); } while (dest === cityIdx);
+    const d = dist2(CITIES[cityIdx].x, CITIES[cityIdx].z, CITIES[dest].x, CITIES[dest].z);
+    const weight = randInt(c.w[0], c.w[1]);
+    const pay = Math.round((d * c.pay / 100) * marketMultiplier() * (weight / 20000) * 12 / 10) * 10 + 400;
+    const deadline = Math.round(d / 16 + 60);
+    offers.push({
+      id: uid(), cargoId: c.id, name: c.name, cls: c.cls, frag: c.frag,
+      from: cityIdx, to: dest, weight, pay, distance: Math.round(d), deadline
+    });
+  }
+  return offers.sort((a, b) => b.pay - a.pay);
+}
+
+function openMarket(poi) {
+  if (S.job) { notify('Vispirms pabeidz esošo piegādi.', 'bad'); return; }
+  if (S.trailer.attached && S.trailer.cargoId) { notify('Piekabe jau ir piekrauta.', 'bad'); return; }
+  market.city = poi.cityIdx;
+  market.offers = generateOffers(poi.cityIdx);
+  renderMarket();
+  openModal('market-modal');
+}
+
+function renderMarket() {
+  $('market-city').textContent = CITIES[market.city].n;
+  $('market-rep').innerHTML =
+    `<span class="chip ${S.reputation > 65 ? 'g' : S.reputation > 35 ? 'y' : 'r'}">Reputācija ${Math.round(S.reputation)}%</span>
+     <span class="chip b">Līmenis ${S.level}</span>
+     <span class="chip ${S.licenses.adr ? 'g' : 'r'}">ADR licence ${S.licenses.adr ? 'aktīva' : 'nav'}</span>
+     <span class="chip ${S.licenses.heavy ? 'g' : 'r'}">Smago kravu licence ${S.licenses.heavy ? 'aktīva' : 'nav'}</span>`;
+
+  const body = $('market-body');
+  body.innerHTML = '';
+  $('market-empty').classList.toggle('hidden', market.offers.length > 0);
+
+  for (const o of market.offers) {
+    const tr = el('tr');
+    const blocked = o.cls === 'Smagā' && !S.licenses.heavy;
+    if (blocked) tr.className = 'off';
+    tr.innerHTML =
+      `<td><b>${o.name}</b><br><span class="chip ${o.cls === 'ADR' ? 'r' : o.cls === 'Vērtīgā' ? 'b' : 'y'}">${o.cls}</span></td>
+       <td>${CITIES[o.to].n}</td>
+       <td class="dist">${o.distance} m</td>
+       <td>${(o.weight / 1000).toFixed(1)} t</td>
+       <td>${Math.round(o.deadline / 60)} h ${pad2(Math.round(o.deadline % 60))} min</td>
+       <td class="pay">${money(o.pay)}</td>`;
+    tr.onclick = () => acceptJob(o, blocked);
+    body.appendChild(tr);
   }
 }
 
-function toggleTrailer() {
-  playerState.hasTrailer = !playerState.hasTrailer;
-  trailerMesh.visible = playerState.hasTrailer;
-  showNotification(playerState.hasTrailer ? "🚛 Piekabe pievienota!" : "🚚 Piekabe atvienota!");
+function acceptJob(offer, blocked) {
+  if (blocked) { notify('Nepieciešama smago kravu licence (Banka → Licences).', 'bad'); return; }
+  if (S.fuel < 12) { notify('Pārāk maz degvielas — uzpildies vispirms.', 'bad'); return; }
+  S.job = { ...offer, timeLeft: offer.deadline, startedAt: Date.now(), damageAtStart: S.damage };
+  closeModal('market-modal');
+  if (!S.trailer.attached) toggleTrailer(true);
+  S.trailer.cargoId = offer.cargoId;
+  notify(`Krava pieņemta: ${offer.name} → ${CITIES[offer.to].n}`, 'gold', 3600);
+  log(`Krava pieņemta: ${offer.name} → ${CITIES[offer.to].n} (${money(offer.pay)})`, 'y');
+  Bus.emit('job-accepted', S.job);
+}
+
+function completeJob() {
+  const job = S.job;
+  const timeBonus = job.timeLeft > 0 ? 1 + clamp(job.timeLeft / job.deadline, 0, 1) * 0.35 : 0.7;
+  const damageDelta = S.damage - job.damageAtStart;
+  const damagePenalty = clamp(damageDelta * job.frag * 0.9, 0, 0.45);
+  const pay = Math.round(job.pay * timeBonus * (1 - damagePenalty));
+
+  S.money += pay;
+  S.stats.revenue += pay;
+  S.stats.deliveries++;
+  S.xp += Math.round(job.distance / 4);
+  if (job.cargoId === 'chem') S.stats.adrJobs++;
+  if (damageDelta < 2) S.stats.cleanJobs++;
+  S.reputation = clamp(S.reputation + 2.5, 0, 100);
+
+  levelCheck();
+  Audio2.cash();
+  notify(`Piegāde pabeigta. Samaksa ${money(pay)}${damagePenalty > 0 ? ` (kravas bojājums −${Math.round(damagePenalty * 100)}%)` : ''}`, 'good', 4200);
+  log(`Piegāde ${CITIES[job.from].n} → ${CITIES[job.to].n}: ${money(pay)}`, 'g');
+
+  S.job = null;
+  S.trailer.cargoId = null;
+  saveSoon();
+  Bus.emit('job-done', pay);
+}
+
+function cancelJob() {
+  if (!S.job) return;
+  const penalty = Math.round(S.job.pay * 0.22);
+  S.money -= penalty;
+  S.reputation = clamp(S.reputation - 4, 0, 100);
+  S.stats.jobsCanceled++;
+  notify(`Krava atcelta. Līgumsods ${money(penalty)}`, 'bad');
+  log(`Krava atcelta, līgumsods ${money(penalty)}`, 'r');
+  S.job = null;
+  S.trailer.cargoId = null;
+  saveSoon();
+}
+
+function levelCheck() {
+  const need = S.level * 420;
+  if (S.xp >= need) {
+    S.level++;
+    S.money += 1500;
+    notify(`Jauns līmenis ${S.level}! Prēmija ${money(1500)}`, 'good', 4200);
+    log(`Sasniegts līmenis ${S.level}`, 'g');
+    Audio2.cash();
+  }
+}
+
+/* ==========================================================================
+   13 — UZŅĒMUMS
+   ========================================================================== */
+const STAFF_NAMES = ['Aivis K.', 'Marta L.', 'Jānis P.', 'Ilze V.', 'Raimonds B.', 'Sandra T.',
+  'Oskars M.', 'Kristīne R.', 'Guntis A.', 'Elīna D.', 'Valdis S.', 'Līga N.'];
+
+function buyGarage(cityIdx) {
+  const city = CITIES[cityIdx];
+  if (S.garages.includes(city.n)) { notify('Šeit jau ir garāža.', 'bad'); return; }
+  const cost = 150000 + S.garages.length * 45000;
+  if (S.money < cost) { notify(`Nepieciešams ${money(cost)}.`, 'bad'); return; }
+  S.money -= cost;
+  S.garages.push(city.n);
+  notify(`Garāža iegādāta: ${city.n}`, 'good');
+  log(`Nopirkta garāža ${city.n} par ${money(cost)}`, 'y');
+  renderCompany();
+  saveSoon();
+}
+
+function garageCapacity() { return S.garages.length * 3; }
+
+function hireStaff() {
+  if (S.staff.length >= garageCapacity()) { notify('Nav brīvu vietu — nopērc garāžu.', 'bad'); return; }
+  const cost = 22000;
+  if (S.money < cost) { notify(`Nepieciešams ${money(cost)}.`, 'bad'); return; }
+  S.money -= cost;
+  S.staff.push({
+    id: uid(), name: pick(STAFF_NAMES), skill: randInt(1, 5),
+    wage: randInt(900, 1600), morale: 70, truck: null, busy: 0
+  });
+  notify('Jauns darbinieks pieņemts darbā.', 'good');
+  log(`Pieņemts darbinieks (${money(cost)})`, 'g');
+  renderCompany();
+  saveSoon();
+}
+
+function fireStaff(id) {
+  const i = S.staff.findIndex(s => s.id === id);
+  if (i < 0) return;
+  S.money -= 4000;
+  S.staff.splice(i, 1);
+  notify('Darbinieks atlaists (kompensācija €4 000).', 'bad');
+  renderCompany();
+  saveSoon();
+}
+
+function buyFleetTruck() {
+  const cost = 95000;
+  if (S.money < cost) { notify(`Nepieciešams ${money(cost)}.`, 'bad'); return; }
+  if (S.fleet.length >= garageCapacity()) { notify('Nav brīvas vietas garāžā.', 'bad'); return; }
+  S.money -= cost;
+  S.fleet.push({ id: uid(), name: 'Volvo FH16 #' + randInt(100, 999), wear: 0, assigned: null });
+  notify('Jauna kravas automašīna iegādāta.', 'good');
+  renderCompany();
+  saveSoon();
+}
+
+function assignTruck(staffId, truckId) {
+  const st = S.staff.find(s => s.id === staffId);
+  const tr = S.fleet.find(t => t.id === truckId);
+  if (!st || !tr) return;
+  if (st.truck) {
+    const old = S.fleet.find(t => t.id === st.truck);
+    if (old) old.assigned = null;
+  }
+  st.truck = truckId;
+  tr.assigned = staffId;
+  renderCompany();
+  saveSoon();
+}
+
+function staffTick() {
+  let income = 0;
+  for (const st of S.staff) {
+    if (!st.truck) continue;
+    const tr = S.fleet.find(t => t.id === st.truck);
+    if (!tr) continue;
+    const gross = Math.round((900 + st.skill * 380) * (0.7 + st.morale / 140) * diff().pay);
+    const net = gross - st.wage;
+    income += net;
+    tr.wear = Math.min(100, tr.wear + 1.4);
+    st.morale = clamp(st.morale + (Math.random() < 0.5 ? 1 : -1), 20, 100);
+  }
+  if (S.staff.length) {
+    S.money += income;
+    if (income > 0) log(`Flote nopelnīja ${money(income)} neto`, 'g');
+    else if (income < 0) log(`Flotes izmaksas ${money(-income)}`, 'r');
+    toast(`Flote: ${income >= 0 ? '+' : ''}${money(income)}`);
+  }
+}
+
+/* ==========================================================================
+   14 — SASNIEGUMI
+   ========================================================================== */
+function checkAchievements() {
+  for (const a of ACHIEVEMENTS) {
+    if (S.achievements[a.id]) continue;
+    if (a.get() >= a.target) {
+      S.achievements[a.id] = Date.now();
+      S.money += a.reward;
+      notify(`Sasniegums: ${a.t} (+${money(a.reward)})`, 'gold', 4200);
+      log(`Sasniegums atbloķēts: ${a.t}`, 'y');
+      Audio2.cash();
+      saveSoon();
+    }
+  }
+}
+
+/* ==========================================================================
+   15 — UI
+   ========================================================================== */
+let notifyTimer = null;
+
+function notify(text, kind, ms) {
+  const n = $('notification');
+  n.textContent = text;
+  n.className = 'on ' + (kind || '');
+  clearTimeout(notifyTimer);
+  notifyTimer = setTimeout(() => { n.className = ''; }, ms || 2600);
+}
+
+function toast(text, kind) {
+  const t = el('div', 'toast ' + (kind || ''), text);
+  $('toasts').appendChild(t);
+  setTimeout(() => {
+    t.style.transition = 'opacity .3s';
+    t.style.opacity = '0';
+    setTimeout(() => t.remove(), 320);
+  }, 3000);
+}
+
+function chatLine(who, text, sys) {
+  const d = el('div', 'm' + (sys ? ' sys' : ''));
+  d.innerHTML = sys ? text : `<span class="who">${who}:</span> ${text}`;
+  $('chat-log').appendChild(d);
+  while ($('chat-log').children.length > 40) $('chat-log').firstChild.remove();
+  $('chat-log').scrollTop = $('chat-log').scrollHeight;
+}
+
+function openModal(id) {
+  $(id).classList.add('on');
+  S.paused = id !== 'market-modal';
+}
+function closeModal(id) {
+  $(id).classList.remove('on');
+  if (!$('.modal.on')) S.paused = false;
+}
+
+function renderHud() {
+  const kmh = Math.round(Math.abs(S.speed) * 3.6);
+  $('kmh').textContent = kmh;
+  $('gear').textContent = S.gear === 0 ? 'N' : S.gear === -1 ? 'R' : 'D' + S.gear;
+  $('bar-fuel').style.width = S.fuel + '%';
+  $('bar-air').style.width = S.air + '%';
+  $('bar-dmg').style.width = S.damage + '%';
+  $('bar-tire').style.width = S.wear.tires + '%';
+
+  const rpmPct = clamp((S.rpm - CFG.idleRpm) / (CFG.maxRpm - CFG.idleRpm), 0, 1);
+  const cells = $('rpm-strip').children;
+  for (let i = 0; i < cells.length; i++) {
+    cells[i].classList.toggle('on', i / cells.length < rpmPct);
+  }
+
+  const inCity = nearestCity() >= 0;
+  $('limit-sign').classList.toggle('hidden', !inCity);
+
+  const city = nearestCity();
+  $('hud-top').innerHTML =
+    `<div class="name">${S.name} · Līmenis ${S.level}</div>
+     <div class="money ${S.money < 0 ? 'neg' : ''}">${money(S.money)}</div>
+     <div>${S.loan > 0 ? `Kredīts ${money(S.loan)} · ` : ''}Reputācija ${Math.round(S.reputation)}%</div>
+     <div>${S.garages.length} garāžas · ${S.staff.length} darbinieki · ${S.fleet.length} auto</div>
+     <div>${S.stats.km.toFixed(1)} km · ${S.stats.deliveries} piegādes</div>
+     <div>${pad2(Math.floor(S.clock / 3600))}:${pad2(Math.floor((S.clock % 3600) / 60))} · ${weatherLabel()}</div>
+     ${city >= 0 ? `<div style="margin-top:5px;color:var(--accent)"><b>${CITIES[city].n}</b> — E: krava · F: uzpilde · R: serviss</div>` : ''}`;
+
+  if (S.job) {
+    const d = CITIES[S.job.to];
+    const dist = Math.round(dist2(S.x, S.z, d.x, d.z));
+    const eta = Math.round(S.job.timeLeft / 60);
+    $('hud-job').innerHTML =
+      `<div class="cargo">${S.job.name}</div>
+       <div class="dest">${d.n}</div>
+       <div>Attālums ${dist} m · ${(S.job.weight / 1000).toFixed(1)} t</div>
+       <div>Termiņš ${eta} h · ${money(S.job.pay)}</div>
+       <div style="margin-top:5px"><span class="chip ${S.job.timeLeft > 60 ? 'g' : 'r'}">${S.job.timeLeft > 60 ? 'Laikā' : 'Kavējas'}</span></div>`;
+  } else {
+    $('hud-job').innerHTML = `<b>Nav aktīvas kravas</b><div style="color:var(--muted);font-size:11.5px;margin-top:5px">Dodies uz kravu termināli un spied E</div>`;
+  }
+}
+
+function weatherLabel() {
+  return { clear: 'Skaidrs', cloudy: 'Mākoņains', rain: 'Lietus', storm: 'Negaiss', fog: 'Migla', snow: 'Sniegs' }[S.weather.type] || '';
+}
+
+function renderStats() {
+  const rows = [
+    ['Nobrauktie km', S.stats.km.toFixed(1)],
+    ['Nakts km', S.stats.nightKm.toFixed(1)],
+    ['Piegādes', S.stats.deliveries],
+    ['Bez bojājumiem', S.stats.cleanJobs],
+    ['ADR piegādes', S.stats.adrJobs],
+    ['Atceltas kravas', S.stats.jobsCanceled],
+    ['Ieņēmumi', money(S.stats.revenue)],
+    ['Sodi', money(S.stats.fines)],
+    ['Maksimālais ātrums', Math.round(S.stats.topSpeed) + ' km/h'],
+    ['Degviela patērēta', S.stats.fuelUsed.toFixed(1) + ' l'],
+    ['Kredīts', money(S.loan)],
+    ['Reputācija', Math.round(S.reputation) + '%']
+  ];
+  $('stats-body').innerHTML = rows.map(([k, v]) => `<div class="card"><h4>${k}</h4><div class="big">${v}</div></div>`).join('');
+}
+
+function renderAch() {
+  $('ach-body').innerHTML = ACHIEVEMENTS.map(a => {
+    const done = !!S.achievements[a.id];
+    const cur = Math.min(a.get(), a.target);
+    return `<div class="ach ${done ? '' : 'locked'}">
+      <div class="ico">${a.ico}</div>
+      <div class="txt"><div class="t">${a.t}</div><div class="d">${a.d} · ${cur}/${a.target}</div></div>
+      <span class="chip ${done ? 'g' : ''}">${done ? 'Atbloķēts' : money(a.reward)}</span>
+    </div>`;
+  }).join('');
+}
+
+function renderLog() {
+  $('log-list').innerHTML = S.logs.slice().reverse().map(l => `<div class="${l.cls}">[${l.t}] ${l.text}</div>`).join('') || '<div class="empty">Tukšs</div>';
+}
+
+function renderCompany() {
+  $('company-stats').innerHTML = [
+    ['Garāžas', S.garages.length], ['Darbinieki', S.staff.length],
+    ['Autoparks', S.fleet.length], ['Kapacitāte', garageCapacity()],
+    ['Dienas izmaksas', money(S.staff.reduce((a, s) => a + s.wage, 0))]
+  ].map(([k, v]) => `<div class="card"><h4>${k}</h4><div class="big">${v}</div></div>`).join('');
+
+  const tab = document.querySelector('[data-ctab].on')?.dataset.ctab || 'fleet';
+  const body = $('company-body');
+
+  if (tab === 'fleet') {
+    body.innerHTML = S.fleet.length
+      ? S.fleet.map(t => `<div class="ach">
+          <div class="ico">🚛</div>
+          <div class="txt"><div class="t">${t.name}</div><div class="d">Nodilums ${Math.round(t.wear)}% · ${t.assigned ? 'Piešķirts' : 'Brīvs'}</div></div>
+          ${t.assigned ? `<button class="btn danger" data-unassign="${t.id}">Atbrīvot</button>` : `<select data-assign="${t.id}"><option value="">— šoferis —</option>${S.staff.filter(s => !s.truck).map(s => `<option value="${s.id}">${s.name}</option>`).join('')}</select>`}
+        </div>`).join('') + `<button class="btn gold wide" style="margin-top:10px" id="btn-buy-truck">Pirkt auto — ${money(95000)}</button>`
+      : `<div class="empty">Nav autoparka</div><button class="btn gold wide" id="btn-buy-truck">Pirkt auto — ${money(95000)}</button>`;
+
+    body.querySelectorAll('[data-assign]').forEach(sel => {
+      sel.onchange = () => assignTruck(sel.value, sel.dataset.assign);
+    });
+    body.querySelectorAll('[data-unassign]').forEach(b => {
+      b.onclick = () => {
+        const t = S.fleet.find(x => x.id === b.dataset.unassign);
+        const s = S.staff.find(x => x.truck === b.dataset.unassign);
+        if (s) s.truck = null;
+        if (t) t.assigned = null;
+        renderCompany();
+      };
+    });
+    const bt = $('btn-buy-truck');
+    if (bt) bt.onclick = buyFleetTruck;
+  } else if (tab === 'staff') {
+    body.innerHTML = S.staff.length
+      ? S.staff.map(s => `<div class="ach">
+          <div class="ico">👤</div>
+          <div class="txt"><div class="t">${s.name}</div><div class="d">Prasme ${s.skill}/5 · Alga ${money(s.wage)}/d · Moraāle ${Math.round(s.morale)}%</div></div>
+          <button class="btn danger" data-fire="${s.id}">Atlaist</button>
+        </div>`).join('') + `<button class="btn primary wide" style="margin-top:10px" id="btn-hire">Algot darbinieku — ${money(22000)}</button>`
+      : `<div class="empty">Nav darbinieku</div><button class="btn primary wide" id="btn-hire">Algot darbinieku — ${money(22000)}</button>`;
+    body.querySelectorAll('[data-fire]').forEach(b => b.onclick = () => fireStaff(b.dataset.fire));
+    const bh = $('btn-hire');
+    if (bh) bh.onclick = hireStaff;
+  } else {
+    body.innerHTML = `<div class="grid2">${CITIES.map((c, i) => {
+      const owned = S.garages.includes(c.n);
+      const cost = 150000 + S.garages.length * 45000;
+      return `<div class="card"><h4>${c.n}</h4><div class="big">${owned ? 'Īpašumā' : money(cost)}</div>
+        ${owned ? '<span class="chip g">Aktīva</span>' : `<button class="btn wide" style="margin-top:8px" data-garage="${i}">Pirkt</button>`}</div>`;
+    }).join('')}</div>`;
+    body.querySelectorAll('[data-garage]').forEach(b => b.onclick = () => buyGarage(+b.dataset.garage));
+  }
+}
+
+function renderService() {
+  $('service-money').innerHTML = `<span class="chip g">${money(S.money)}</span>`;
+  $('service-grid').innerHTML = UPGRADE_DEFS.map(u => {
+    const lvl = S.upgrades[u.key];
+    const maxed = lvl >= u.max;
+    const cost = maxed ? 0 : u.cost[lvl + 1];
+    return `<div class="card">
+      <h4>${u.name}</h4>
+      <div class="big">${lvl} / ${u.max}</div>
+      <div style="font-size:11px;color:var(--muted);margin:6px 0 10px">${u.desc}</div>
+      <button class="btn ${maxed ? '' : 'primary'} wide" ${maxed ? 'disabled' : ''} data-upg="${u.key}">${maxed ? 'Maksimums' : money(cost)}</button>
+    </div>`;
+  }).join('') + `<div class="card"><h4>Remonts</h4><div class="big">${Math.round(S.damage)}%</div>
+      <div style="font-size:11px;color:var(--muted);margin:6px 0 10px">Bojājumu novēršana</div>
+      <button class="btn danger wide" data-repair="1">${money(S.damage * 42)}</button></div>`;
+
+  $('service-grid').querySelectorAll('[data-upg]').forEach(b => {
+    b.onclick = () => buyUpgrade(b.dataset.upg);
+  });
+  const rp = $('service-grid').querySelector('[data-repair]');
+  if (rp) rp.onclick = () => doRepair();
+}
+
+function renderBank() {
+  $('bank-body').innerHTML = `
+    <div class="card"><h4>Aizdevums</h4><div class="big">${money(S.loan)}</div>
+      <div style="font-size:11px;color:var(--muted);margin:8px 0">${S.loan > 0 ? `Dienas procents ${money(S.loan * 0.004)}` : 'Nav aktīva kredīta'}</div>
+      ${[10000, 30000, 75000].map(a => `<button class="btn wide" style="margin-bottom:6px" data-loan="${a}">Aizņemties ${money(a)}</button>`).join('')}
+      ${S.loan > 0 ? `<button class="btn primary wide" data-repay="1">Dzēst kredītu ${money(S.loan)}</button>` : ''}
+    </div>
+    <div class="card"><h4>Apdrošināšana</h4><div class="big">${S.insurance ? 'Aktīva' : 'Nav'}</div>
+      <div style="font-size:11px;color:var(--muted);margin:8px 0">Sedz 65% no remonta izmaksām. Maksa ${money(2400)}/d.</div>
+      <button class="btn ${S.insurance ? 'danger' : 'gold'} wide" data-ins="${S.insurance ? 'off' : 'on'}">${S.insurance ? 'Atteikties' : 'Apdrošināties'}</button>
+    </div>
+    <div class="card"><h4>Licences</h4>
+      <div style="font-size:11px;color:var(--muted);margin:8px 0">ADR — bīstamās kravas. Smagās — lielas masas kravas.</div>
+      <button class="btn wide" style="margin-bottom:6px" ${S.licenses.adr ? 'disabled' : ''} data-lic="adr">${S.licenses.adr ? 'ADR ir' : 'ADR licence ' + money(18000)}</button>
+      <button class="btn wide" ${S.licenses.heavy ? 'disabled' : ''} data-lic="heavy">${S.licenses.heavy ? 'Smagā ir' : 'Smagā licence ' + money(26000)}</button>
+    </div>`;
+
+  $('bank-body').querySelectorAll('[data-loan]').forEach(b => b.onclick = () => {
+    const a = +b.dataset.loan;
+    S.money += a;
+    S.loan += Math.round(a * 1.18);
+    notify(`Aizdevums ${money(a)} saņemts.`, 'good');
+    renderBank(); saveSoon();
+  });
+  const rp = $('bank-body').querySelector('[data-repay]');
+  if (rp) rp.onclick = () => {
+    if (S.money < S.loan) { notify('Nepietiek līdzekļu.', 'bad'); return; }
+    S.money -= S.loan; S.loan = 0; S.loanDue = 0;
+    notify('Kredīts dzēsts.', 'good');
+    renderBank(); saveSoon();
+  };
+  const ins = $('bank-body').querySelector('[data-ins]');
+  if (ins) ins.onclick = () => {
+    if (ins.dataset.ins === 'on') {
+      if (S.money < 2400) { notify('Nepietiek līdzekļu.', 'bad'); return; }
+      S.insurance = true;
+    } else S.insurance = false;
+    renderBank(); saveSoon();
+  };
+  $('bank-body').querySelectorAll('[data-lic]').forEach(b => b.onclick = () => {
+    const k = b.dataset.lic;
+    const cost = k === 'adr' ? 18000 : 26000;
+    if (S.money < cost) { notify('Nepietiek līdzekļu.', 'bad'); return; }
+    S.money -= cost;
+    S.licenses[k] = true;
+    notify('Licence iegādāta.', 'good');
+    renderBank(); saveSoon();
+  });
+}
+
+/* ==========================================================================
+   16 — KARTE
+   ========================================================================== */
+const mapView = { x: 0, z: 2200, scale: 0.075, drag: false, px: 0, py: 0 };
+
+function drawMap() {
+  const c = $('map-canvas');
+  const wrap = $('map-wrap');
+  const w = wrap.clientWidth, h = wrap.clientHeight;
+  if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+  const g = c.getContext('2d');
+  g.fillStyle = '#02050a';
+  g.fillRect(0, 0, w, h);
+
+  const s = mapView.scale;
+  const tx = v => w / 2 + (v.x - mapView.x) * s;
+  const tz = v => h / 2 + (v.z - mapView.z) * s;
+
+  g.strokeStyle = '#243244';
+  g.lineWidth = Math.max(2, 16 * s);
+  for (const [i, j] of ROADS) {
+    g.beginPath();
+    g.moveTo(tx(CITIES[i]), tz(CITIES[i]));
+    g.lineTo(tx(CITIES[j]), tz(CITIES[j]));
+    g.stroke();
+  }
+
+  for (const p of pois) {
+    g.fillStyle = { fuel: '#ef4444', service: '#38bdf8', depot: '#f59e0b', garage: '#10b981', dealer: '#94a3b8' }[p.type];
+    g.beginPath(); g.arc(tx(p), tz(p), Math.max(2.5, 30 * s), 0, Math.PI * 2); g.fill();
+  }
+
+  for (const city of CITIES) {
+    g.fillStyle = '#e2e8f0';
+    g.font = `bold ${Math.max(10, 150 * s)}px Segoe UI, sans-serif`;
+    g.textAlign = 'center';
+    g.fillText(city.n, tx(city), tz(city) - 8);
+  }
+
+  if (S.job) {
+    const d = CITIES[S.job.to];
+    g.strokeStyle = '#f59e0b';
+    g.lineWidth = 2;
+    g.beginPath(); g.arc(tx(d), tz(d), Math.max(10, 120 * s), 0, Math.PI * 2); g.stroke();
+  }
+
+  g.save();
+  g.translate(tx(S), tz(S));
+  g.rotate(S.heading);
+  g.fillStyle = '#10b981';
+  g.beginPath();
+  g.moveTo(0, -12); g.lineTo(8, 10); g.lineTo(0, 6); g.lineTo(-8, 10);
+  g.closePath(); g.fill();
+  g.restore();
+}
+
+function openMap() {
+  openModal('map-modal');
+  mapView.x = S.x; mapView.z = S.z;
+  requestAnimationFrame(drawMap);
+}
+
+/* ==========================================================================
+   17 — MINIKARTE
+   ========================================================================== */
+let mmZoom = 0.085;
+
+function drawMinimap() {
+  const c = $('mm');
+  const g = c.getContext('2d');
+  const w = c.width, h = c.height;
+  const cx = w / 2, cy = h / 2;
+  const cos = Math.cos(S.heading), sin = Math.sin(S.heading);
+
+  const tx = (x, z) => {
+    const dx = x - S.x, dz = z - S.z;
+    return [cx + (dx * cos - dz * sin) * mmZoom, cy - (dx * sin + dz * cos) * mmZoom];
+  };
+
+  g.clearRect(0, 0, w, h);
+  g.save();
+  g.beginPath(); g.arc(cx, cy, cx - 3, 0, Math.PI * 2); g.clip();
+  g.fillStyle = '#040910'; g.fillRect(0, 0, w, h);
+
+  g.strokeStyle = '#334155';
+  g.lineWidth = 5;
+  for (const [ax, az, bx, bz] of roadSegments) {
+    const p1 = tx(ax, az), p2 = tx(bx, bz);
+    g.beginPath(); g.moveTo(p1[0], p1[1]); g.lineTo(p2[0], p2[1]); g.stroke();
+  }
+
+  for (const p of pois) {
+    const d = dist2(p.x, p.z, S.x, S.z);
+    if (d > 2200) continue;
+    const q = tx(p.x, p.z);
+    g.fillStyle = { fuel: '#ef4444', service: '#38bdf8', depot: '#f59e0b', garage: '#10b981', dealer: '#94a3b8' }[p.type];
+    g.beginPath(); g.arc(q[0], q[1], 3.5, 0, Math.PI * 2); g.fill();
+  }
+
+  for (const v of traffic) {
+    if (!v.active) continue;
+    const q = tx(v.mesh.position.x, v.mesh.position.z);
+    g.fillStyle = 'rgba(226,232,240,.55)';
+    g.fillRect(q[0] - 1.6, q[1] - 1.6, 3.2, 3.2);
+  }
+
+  if (S.job) {
+    const d = CITIES[S.job.to];
+    const q = tx(d.x, d.z);
+    g.fillStyle = '#f59e0b';
+    g.beginPath(); g.arc(q[0], q[1], 6, 0, Math.PI * 2); g.fill();
+  }
+
+  g.fillStyle = '#10b981';
+  g.beginPath();
+  g.moveTo(cx, cy - 9); g.lineTo(cx + 6, cy + 8); g.lineTo(cx, cy + 4); g.lineTo(cx - 6, cy + 8);
+  g.closePath(); g.fill();
+  g.restore();
+
+  g.strokeStyle = 'rgba(255,255,255,.18)';
+  g.lineWidth = 2;
+  g.beginPath(); g.arc(cx, cy, cx - 2, 0, Math.PI * 2); g.stroke();
+}
+
+/* ==========================================================================
+   18 — MIJIEDARBĪBA
+   ========================================================================== */
+let nearestPoi = null;
+
+function nearestCity() {
+  for (let i = 0; i < CITIES.length; i++) {
+    if (dist2(CITIES[i].x, CITIES[i].z, S.x, S.z) < CFG.cityRadius) return i;
+  }
+  return -1;
+}
+
+function nearestPoiOf(types) {
+  let best = null, bd = CFG.poiRadius;
+  for (const p of pois) {
+    if (types && !types.includes(p.type)) continue;
+    const d = dist2(p.x, p.z, S.x, S.z);
+    if (d < bd) { bd = d; best = p; }
+  }
+  return best;
+}
+
+function updatePrompt() {
+  const p = $('prompt');
+  nearestPoi = null;
+
+  if (S.job) {
+    const dest = CITIES[S.job.to];
+    const depot = nearestPoiOf(['depot']);
+    if (depot && depot.cityIdx === S.job.to && dist2(depot.x, depot.z, S.x, S.z) < CFG.dockRadius) {
+      nearestPoi = depot;
+      const ok = Math.abs(S.speed) < CFG.dockMaxSpeed;
+      p.style.display = 'block';
+      p.innerHTML = ok ? 'Nospied <b>E</b>, lai izkrautu kravu' : `Palēninies zem ${Math.round(CFG.dockMaxSpeed * 3.6)} km/h, lai izkrautu`;
+      return;
+    }
+    p.style.display = 'none';
+    return;
+  }
+
+  const poi = nearestPoiOf(['depot', 'fuel', 'service', 'garage', 'dealer']);
+  if (!poi) { p.style.display = 'none'; return; }
+
+  nearestPoi = poi;
+  p.style.display = 'block';
+  p.innerHTML = {
+    depot: 'Nospied <b>E</b>, lai atvērtu kravu biržu',
+    fuel: 'Nospied <b>F</b>, lai uzpildītu degvielu',
+    service: 'Nospied <b>R</b>, lai salabotu · <b>G</b> uzlabojumi',
+    garage: 'Nospied <b>B</b>, lai iegādātos garāžu · <b>P</b> personāls',
+    dealer: 'Nospied <b>V</b>, lai mainītu krāsu · <b>K</b> banka'
+  }[poi.type];
+}
+
+function interact() {
+  if (S.job) {
+    const depot = nearestPoiOf(['depot']);
+    if (depot && depot.cityIdx === S.job.to && dist2(depot.x, depot.z, S.x, S.z) < CFG.dockRadius) {
+      if (Math.abs(S.speed) < CFG.dockMaxSpeed) completeJob();
+      else notify('Pārāk ātri — palēninies!', 'bad');
+    } else notify('Šī nav galamērķa vieta.', 'bad');
+    return;
+  }
+  const poi = nearestPoiOf(['depot']);
+  if (poi) openMarket(poi);
+  else notify('Tu neatrodies kravu terminālī.', 'bad');
+}
+
+function toggleTrailer(force) {
+  if (S.job && S.trailer.attached && !force) {
+    notify('Vispirms pabeidz piegādi.', 'bad');
+    return;
+  }
+  S.trailer.attached = !S.trailer.attached;
+  trailerGroup.visible = S.trailer.attached;
+  Audio2.blip(S.trailer.attached ? 240 : 150, 0.2, 'square', 0.12);
+  notify(S.trailer.attached ? 'Piekabe sakabināta.' : 'Piekabe atvienota.', 'good');
 }
 
 function toggleLights() {
-  playerState.lights = !playerState.lights;
-  headlightL.intensity = headlightR.intensity = playerState.lights ? 4.5 : 0;
-  showNotification(playerState.lights ? "💡 Gaismas ieslēgtas" : "💡 Gaismas izslēgtas");
+  S.lights = !S.lights;
+  for (const h of headlights) h.intensity = S.lights ? 5.5 : 0;
+  Audio2.blip(320, 0.05, 'square', 0.08);
 }
 
-function refuelTruck() {
-  if (getNearestCityIndex() < 0) return showNotification("Degvielas uzpilde pieejama tikai pilsētās!");
-  const needed = 100 - playerState.fuel;
-  const cost = Math.ceil(needed * 2.5);
-  if (playerState.money < cost) return showNotification("Nepietiek līdzekļu uzpildei!");
-  playerState.money -= cost;
-  playerState.fuel = 100;
-  showNotification(`⛽ Tvertne uzpildīta par €${cost}`);
-  saveGame();
+function refuel() {
+  if (!nearestPoiOf(['fuel'])) { notify('Degvielas uzpilde nav tuvumā.', 'bad'); return; }
+  const need = S.fuelCap - S.fuel;
+  if (need < 0.5) { notify('Tvertne ir pilna.', 'bad'); return; }
+  const price = 1.68 + Math.random() * 0.22;
+  const cost = Math.ceil(need * price);
+  if (S.money < cost) { notify(`Nepieciešams ${money(cost)}.`, 'bad'); return; }
+  S.money -= cost;
+  S.fuel = S.fuelCap;
+  Audio2.blip(420, 0.14, 'sine', 0.1);
+  notify(`Uzpilde ${need.toFixed(0)} l par ${money(cost)}`, 'gold');
+  log(`Uzpilde par ${money(cost)}`, 'y');
+  saveSoon();
 }
 
-function upgradeTruck() {
-  if (getNearestCityIndex() < 0) return showNotification("Serviss pieejams tikai pilsētās!");
-  if (playerState.upgrades.engine >= 3) return showNotification("Dzinējs jau ir maksimāli uzlabots!");
-  const cost = [0, 8000, 18000, 35000][playerState.upgrades.engine + 1];
-  if (playerState.money < cost) return showNotification(`Nepieciešams €${cost}!`);
-  playerState.money -= cost;
-  playerState.upgrades.engine++;
-  showNotification(`🔧 Dzinējs uzlabots uz ${playerState.upgrades.engine}. līmeni`);
-  saveGame();
+function doRepair() {
+  if (!nearestPoiOf(['service'])) { notify('Serviss nav tuvumā.', 'bad'); return; }
+  if (S.damage < 1 && S.wear.tires < 5) { notify('Auto ir labā stāvoklī.', 'bad'); return; }
+  let cost = Math.ceil(S.damage * 42 + S.wear.tires * 18 + S.wear.engine * 30 + S.wear.brakes * 22);
+  if (S.insurance) cost = Math.round(cost * 0.35);
+  if (S.money < cost) { notify(`Nepieciešams ${money(cost)}.`, 'bad'); return; }
+  S.money -= cost;
+  S.damage = 0;
+  S.wear.tires = Math.max(0, S.wear.tires - 90);
+  S.wear.engine = Math.max(0, S.wear.engine - 90);
+  S.wear.brakes = Math.max(0, S.wear.brakes - 90);
+  notify(`Remonts pabeigts par ${money(cost)}${S.insurance ? ' (apdrošināšana)' : ''}`, 'good');
+  log(`Remonts ${money(cost)}`, 'y');
+  if ($('service-modal').classList.contains('on')) renderService();
+  saveSoon();
 }
 
-function repairTruck() {
-  if (getNearestCityIndex() < 0) return showNotification("Remonta darbnīca atrodas pilsētā!");
-  const cost = Math.ceil(playerState.damage * 20);
-  if (playerState.damage <= 0) return showNotification("Auto ir nevainojamā kārtībā!");
-  if (playerState.money < cost) return showNotification(`Remontam vajag €${cost}`);
-  playerState.money -= cost;
-  playerState.damage = 0;
-  showNotification(`🛠️ Auto salabots par €${cost}`);
-  saveGame();
+function buyUpgrade(key) {
+  if (!nearestPoiOf(['service'])) { notify('Serviss nav tuvumā.', 'bad'); return; }
+  const def = UPGRADE_DEFS.find(u => u.key === key);
+  const lvl = S.upgrades[key];
+  if (lvl >= def.max) return;
+  const cost = def.cost[lvl + 1];
+  if (S.money < cost) { notify(`Nepieciešams ${money(cost)}.`, 'bad'); return; }
+  S.money -= cost;
+  S.upgrades[key]++;
+  if (key === 'tank') S.fuelCap = 100 + S.upgrades.tank * 45;
+  notify(`${def.name} uzlabots uz ${S.upgrades[key]}. līmeni`, 'good');
+  log(`${def.name} → līmenis ${S.upgrades[key]} (${money(cost)})`, 'g');
+  renderService();
+  saveSoon();
 }
 
-function buyGarage() {
-  const cityIdx = getNearestCityIndex();
-  if (cityIdx < 0) return showNotification("Garāžu var iegādāties pilsētā!");
-  const city = CITIES[cityIdx];
-  if (city.hasGarage) return showNotification("Šajā pilsētā tev jau pieder garāža!");
-  const cost = 180000;
-  if (playerState.money < cost) return showNotification(`Garāža maksā €${cost.toLocaleString()}`);
-  playerState.money -= cost;
-  city.hasGarage = true;
-  playerState.garages.push(city.n);
-  showNotification(`🏢 Nopirkta garāža pilsētā ${city.n}!`);
-  saveGame();
+function cycleColor() {
+  if (!nearestPoiOf(['dealer'])) { notify('Autocentrs nav tuvumā.', 'bad'); return; }
+  if (S.money < 800) { notify('Krāsošana maksā €800.', 'bad'); return; }
+  S.money -= 800;
+  S.colorIndex = (S.colorIndex + 1) % COLORS.length;
+  applyPaint();
+  notify(`Krāsa: ${COLORS[S.colorIndex].name}`, 'good');
+  saveSoon();
 }
 
-function hireEmployee() {
-  if (playerState.garages.length * 3 <= playerState.employees) return showNotification("Nav brīvu vietu garāžās! Nopērc jaunu garāžu (B).");
-  const cost = 30000;
-  if (playerState.money < cost) return showNotification("Nepieciešams €30,000 šofera algošanai!");
-  playerState.money -= cost;
-  playerState.employees++;
-  showNotification(`👤 Piesaistīts jauns šoferis! Kopā: ${playerState.employees} darbinieki.`);
-  saveGame();
+/* ==========================================================================
+   19 — IEVADE
+   ========================================================================== */
+const keys = Object.create(null);
+let chatFocused = false;
+
+function isTyping() {
+  const a = document.activeElement;
+  return a && (a.tagName === 'INPUT' || a.tagName === 'SELECT' || a.tagName === 'TEXTAREA');
 }
 
-function takeLoan() {
-  playerState.money += 10000;
-  playerState.loan += 11500;
-  showNotification("🏦 Saņemts bankas aizdevums €10,000 (atmaksa €11,500)");
-  saveGame();
-}
+addEventListener('keydown', e => {
+  if (!S.started) return;
 
-const COLORS = [0x10b981, 0x3b82f6, 0xef4444, 0xf59e0b, 0x8b5cf6, 0x18181b, 0xf8fafc, 0xf97316];
-function changePaintColor() {
-  if (getNearestCityIndex() < 0) return showNotification("Krāsošanas salons atrodas pilsētā!");
-  if (playerState.money < 700) return showNotification("Krāsošana maksā €700");
-  playerState.money -= 700;
-  playerState.color = COLORS[(COLORS.indexOf(playerState.color) + 1) % COLORS.length];
-  matCab.color.setHex(playerState.color);
-  showNotification("🎨 Kabīne pārkrāsota (−€700)");
-  saveGame();
-}
-
-function playHonk() {
-  try {
-    const ctx = new (window.AudioContext || window.webkitAudioContext)();
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = "sawtooth"; osc.frequency.value = 190;
-    gain.gain.setValueAtTime(0.3, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.5);
-    osc.connect(gain); gain.connect(ctx.destination);
-    osc.start(); osc.stop(ctx.currentTime + 0.5);
-  } catch(e) {}
-}
-
-function saveGame() {
-  localStorage.setItem("ets3_save_" + playerName, JSON.stringify(playerState));
-  dbFetch(`ets3/saves/${playerName}`, "PUT", playerState);
-}
-
-async function sendChatMessage() {
-  const input = $("chat-input");
-  const msg = input.value.trim();
-  if (!msg) return;
-  await dbFetch("ets3/chat", "POST", { name: playerName, text: msg, time: Date.now() });
-  input.value = "";
-}
-
-// Minikartes renderētājs
-const mmCtx = $("mm-canvas").getContext("2d");
-function renderMinimap() {
-  const c = Math.cos(playerState.a), s = Math.sin(playerState.a), zoom = mmZoom;
-  const transform = (x, z) => {
-    const dx = x - playerState.x, dz = z - playerState.z;
-    return [87 + (dx * c - dz * s) * zoom, 87 - (dx * s + dz * c) * zoom];
-  };
-
-  mmCtx.clearRect(0, 0, 175, 175);
-  mmCtx.save();
-  mmCtx.beginPath(); mmCtx.arc(87, 87, 85, 0, Math.PI * 2); mmCtx.clip();
-  mmCtx.fillStyle = "#030712"; mmCtx.fillRect(0, 0, 175, 175);
-
-  mmCtx.lineWidth = 6; mmCtx.strokeStyle = "#374151";
-  roadSegments.forEach(([ax, az, bx, bz]) => {
-    const p1 = transform(ax, az), p2 = transform(bx, bz);
-    mmCtx.beginPath(); mmCtx.moveTo(p1[0], p1[1]); mmCtx.lineTo(p2[0], p2[1]); mmCtx.stroke();
-  });
-
-  if (playerState.job) {
-    const dest = CITIES[playerState.job.to];
-    const p = transform(dest.x, dest.z);
-    mmCtx.fillStyle = "#f59e0b"; mmCtx.beginPath(); mmCtx.arc(p[0], p[1], 8, 0, Math.PI * 2); mmCtx.fill();
+  if (document.activeElement === $('chat-input')) {
+    if (e.key === 'Enter') {
+      const v = $('chat-input').value.trim();
+      if (v) { chatLine(S.name, v); botReply(v); $('chat-input').value = ''; }
+      $('chat-input').blur();
+    }
+    if (e.key === 'Escape') $('chat-input').blur();
+    return;
   }
 
-  mmCtx.fillStyle = "#ef4444"; mmCtx.beginPath(); mmCtx.moveTo(87, 76); mmCtx.lineTo(95, 100); mmCtx.lineTo(79, 100); mmCtx.closePath(); mmCtx.fill();
-  mmCtx.restore();
-}
+  if (isTyping()) return;
 
-function startGame() {
-  isStarted = true;
-  $("help-screen").style.display = "none";
-  setInterval(() => {
-    saveGame();
-    if (playerState.employees > 0) {
-      const earnings = playerState.employees * 350;
-      playerState.money += earnings;
-      showNotification(`💼 Tavi ${playerState.employees} šoferi nopelnījuši €${earnings}`);
-    }
-  }, 15000);
-}
-
-// Čata sinhronizācija
-setInterval(async () => {
-  const res = await dbFetch('ets3/chat.json?orderBy="$key"&limitToLast=6');
-  if (res) {
-    $("chat-log").innerHTML = Object.values(res).map(c => `<div><span style="color:#38bdf8">${c.name}:</span> ${c.text}</div>`).join("");
+  if (e.code === 'Escape') {
+    e.preventDefault();
+    const open = document.querySelector('.modal.on');
+    if (open) closeModal(open.id);
+    else if (S.paused) { /* */ }
+    else openModal('pause-modal');
+    return;
   }
-}, 3000);
+  if (e.code === 'Tab') {
+    e.preventDefault();
+    if ($('map-modal').classList.contains('on')) closeModal('map-modal');
+    else openMap();
+    return;
+  }
 
-// Galvenais spēles cilpas dzinējs
-function animate() {
-  requestAnimationFrame(animate);
-  const dt = Math.min(clock.getDelta(), 0.05);
+  keys[e.code] = true;
+  if (S.paused) return;
 
-  if (isStarted) {
-    const accelerate = keys["KeyW"] || keys["ArrowUp"];
-    const brake = keys["KeyS"] || keys["ArrowDown"];
-    const steerL = keys["KeyA"] || keys["ArrowLeft"];
-    const steerR = keys["KeyD"] || keys["ArrowRight"];
-    const handbrake = keys["Space"];
+  switch (e.code) {
+    case 'KeyC': cycleCamera(); break;
+    case 'KeyE': interact(); break;
+    case 'KeyT': toggleTrailer(); break;
+    case 'KeyF': refuel(); break;
+    case 'KeyR': doRepair(); break;
+    case 'KeyG': if (nearestPoiOf(['service'])) { renderService(); openModal('service-modal'); } else notify('Serviss nav tuvumā.', 'bad'); break;
+    case 'KeyB': if (nearestPoiOf(['garage'])) { renderCompany(); openModal('company-modal'); } else notify('Garāža nav tuvumā.', 'bad'); break;
+    case 'KeyP': if (nearestPoiOf(['garage'])) { renderCompany(); openModal('company-modal'); } else notify('Personāls pieejams garāžā.', 'bad'); break;
+    case 'KeyK': if (nearestPoiOf(['dealer'])) { renderBank(); openModal('bank-modal'); } else notify('Banka pieejama autocentrā.', 'bad'); break;
+    case 'KeyV': cycleColor(); break;
+    case 'KeyL': toggleLights(); break;
+    case 'KeyH': Audio2.horn(); break;
+    case 'KeyX':
+      if (!S.settings.cruise) { notify('Kruīza kontrole izslēgta iestatījumos.', 'bad'); break; }
+      if (S.cruise === null) { S.cruise = Math.abs(S.speed); notify(`Kruīzs ${Math.round(S.cruise * 3.6)} km/h`, 'good'); }
+      else { S.cruise = null; notify('Kruīzs izslēgts.', 'good'); }
+      break;
+    case 'ShiftLeft': case 'ShiftRight':
+      if (!S.settings.auto && S.gear < 16) { S.gear = Math.max(1, S.gear + 1); Audio2.blip(170, 0.05, 'square', 0.06); }
+      break;
+    case 'ControlLeft': case 'ControlRight':
+      if (!S.settings.auto && S.gear > 1) { S.gear--; Audio2.blip(140, 0.05, 'square', 0.06); }
+      break;
+    case 'KeyM': mmZoom = mmZoom === 0.085 ? 0.045 : mmZoom === 0.045 ? 0.16 : 0.085; break;
+  }
+});
 
-    const offRoad = getDistanceFromRoad(playerState.x, playerState.z) > 10.0;
-    const weightFactor = playerState.job && playerState.hasTrailer ? 1.0 - (playerState.job.weight / 50000) * 0.3 : 1.0;
-    const enginePower = (32 + playerState.upgrades.engine * 7) * weightFactor;
+addEventListener('keyup', e => { keys[e.code] = false; });
 
-    if (playerState.fuel > 0 && playerState.airPressure > 10) {
-      if (accelerate) vehicleSpeed += enginePower * dt;
-      if (brake) {
-        vehicleSpeed -= 40 * dt;
-        playerState.airPressure = Math.max(0, playerState.airPressure - dt * 2);
-      }
+/* ==========================================================================
+   20 — KAMERA
+   ========================================================================== */
+let camMode = 0;
+const camPos = new THREE.Vector3(0, 8, 20);
+
+function cycleCamera() {
+  camMode = (camMode + 1) % 3;
+  notify(['Trešā persona', 'Kabīne', 'Orbīta'][camMode], '', 1200);
+}
+
+function updateCamera(dt) {
+  const fx = Math.sin(S.heading), fz = Math.cos(S.heading);
+  let tx, ty, tz, lx, ly, lz;
+
+  if (camMode === 0) {
+    tx = S.x - fx * 19; tz = S.z - fz * 19; ty = 6.2;
+    lx = S.x + fx * 8; lz = S.z + fz * 8; ly = 3.2;
+  } else if (camMode === 1) {
+    tx = S.x + fx * 0.6; tz = S.z + fz * 0.6; ty = 3.7;
+    lx = tx + fx * 60; lz = tz + fz * 60; ly = 3.5;
+  } else {
+    const t = performance.now() * 0.00028;
+    tx = S.x + Math.cos(t) * 34; tz = S.z + Math.sin(t) * 34; ty = 13;
+    lx = S.x; lz = S.z; ly = 2.6;
+  }
+
+  camPos.x = damp(camPos.x, tx, 7, dt);
+  camPos.y = damp(camPos.y, ty, 7, dt);
+  camPos.z = damp(camPos.z, tz, 7, dt);
+  camera.position.copy(camPos);
+  camera.lookAt(lx, ly, lz);
+
+  // Kabīnes trīcēšana
+  if (camMode === 1) {
+    camera.position.y += S.physics.bob * 0.06;
+    camera.rotation.z += S.physics.bodyRoll * 0.12;
+  }
+}
+
+/* ==========================================================================
+   21 — DIENNAKTS
+   ========================================================================== */
+function isNight() {
+  const h = S.clock / 3600;
+  return h < 6 || h > 20;
+}
+
+function updateDayNight(dt) {
+  if (S.settings.cycle) S.clock = (S.clock + dt * (86400 / CFG.dayLength)) % 86400;
+  if (S.clock < dt * 2 && S.started) {
+    S.day++;
+    dailyCosts();
+  }
+
+  const h = S.clock / 3600;
+  const angle = ((h - 6) / 24) * Math.PI * 2;
+  const elev = Math.sin(angle);
+
+  sun.position.set(S.x + Math.cos(angle) * 500, Math.max(-140, elev * 620), S.z + 210);
+  sun.target.position.set(S.x, 0, S.z);
+  sun.intensity = clamp(elev * 2.1, 0.02, 1.8);
+  hemi.intensity = clamp(0.08 + elev * 0.6, 0.06, 0.62);
+
+  const dayMix = clamp(elev * 2.4 + 0.15, 0, 1);
+  const top = new THREE.Color(0x0a1c38).lerp(new THREE.Color(0x2f6ea8), dayMix);
+  const bot = new THREE.Color(0x070c14).lerp(new THREE.Color(0x9fc4de), dayMix);
+  skyMesh.material.uniforms.top.value.copy(top);
+  skyMesh.material.uniforms.bottom.value.copy(bot);
+  scene.background.copy(bot);
+  scene.fog.color.copy(bot);
+  scene.fog.density = 0.00032 + S.weather.intensity * (S.weather.type === 'fog' ? 0.0016 : 0.0004);
+
+  stars.material.opacity = clamp(1 - elev * 3.2, 0, 0.9);
+  moon.position.set(S.x + Math.cos(angle + Math.PI) * 1600, 1500, S.z + 900);
+
+  const nightOn = elev < 0.06;
+  for (const l of streetLights) {
+    if (l.on !== nightOn) {
+      l.on = nightOn;
+      l.mesh.material = nightOn ? MAT.lamp : MAT.chrome;
     }
-    if (handbrake) vehicleSpeed *= 0.85;
+  }
 
-    const drag = offRoad ? 0.8 : 0.05;
-    vehicleSpeed -= vehicleSpeed * drag * dt;
-    if (!accelerate && !brake) vehicleSpeed -= Math.sign(vehicleSpeed) * Math.min(Math.abs(vehicleSpeed), 8 * dt);
+  if (nightOn && !S.lights && S.started) {
+    // Automātiskas gaismas
+    S.lights = true;
+    for (const hl of headlights) hl.intensity = 5.5;
+  }
+}
 
-    const maxSpeed = offRoad ? 22 : (45 + playerState.upgrades.engine * 6);
-    vehicleSpeed = Math.max(-15, Math.min(vehicleSpeed, maxSpeed));
+function dailyCosts() {
+  const wages = S.staff.reduce((a, s) => a + s.wage, 0);
+  const interest = Math.round(S.loan * 0.004);
+  const insurance = S.insurance ? 2400 : 0;
+  const upkeep = S.fleet.length * 320 + S.garages.length * 260;
+  const total = wages + interest + insurance + upkeep;
+  if (total <= 0) return;
+  S.money -= total;
+  toast(`Dienas izmaksas: −${money(total)}`, 'bad');
+  log(`Ikdienas izmaksas ${money(total)}`, 'r');
+  staffTick();
+  if (S.money < 0 && S.loan < 200000) {
+    notify('Negatīvs atlikums — apsver aizdevumu bankā.', 'bad', 4000);
+  }
+}
 
-    const steerSpeed = 2.4 * (1 - Math.abs(vehicleSpeed) / 80);
-    if (steerL) steeringAngle += steerSpeed * dt;
-    if (steerR) steeringAngle -= steerSpeed * dt;
-    steeringAngle *= 0.82;
+/* ==========================================================================
+   22 — ZIŅU BOTS (CB radio)
+   ========================================================================== */
+const BOT_LINES = [
+  'Sveiks, kolēģi! Kāds zina, vai M9 ir brīva?',
+  'Uzmanies, 60. kilometrā fotoradars.',
+  'Man šodien kravu biržā nekas labs nav.',
+  'Dīzeļa cena atkal augusi, žēl.',
+  'Labi, ka piektdiena. Vakarā uz mājām.',
+  'Kāds var ieteikt labu servisu pie Varšavas?',
+  'Turēsimies kopā, zēni. Ceļš slapjš.',
+  'Man piekabe tukša, meklēju kravu uz dienvidiem.',
+  'Paldies par informāciju, braucu uz Tallinu.',
+  'Šodien septiņas piegādes — rekords!'
+];
 
-    playerState.a += steeringAngle * vehicleSpeed * 0.038 * dt;
-    const dx = Math.sin(playerState.a) * vehicleSpeed * dt;
-    const dz = Math.cos(playerState.a) * vehicleSpeed * dt;
+function botReply(userText) {
+  const t = userText.toLowerCase();
+  let reply;
+  if (t.includes('sveik') || t.includes('labdien')) reply = 'Sveiks, ' + S.name + '! Laimīgu ceļu.';
+  else if (t.includes('sods') || t.includes('radar')) reply = 'Jā, tur tiešām ir kamera. Uzmanies.';
+  else if (t.includes('krav') || t.includes('alga')) reply = 'Paskaties biržā pie noliktavas, tur šodien ir piedāvājumi.';
+  else if (t.includes('servis') || t.includes('remont')) reply = 'Serviss ir katrā pilsētā, iebrauc un salabo.';
+  else reply = pick(BOT_LINES);
+  setTimeout(() => chatLine('CB·' + pick(['Raimonds', 'Aivis', 'Māris', 'Dace', 'Gints']), reply), rand(600, 1600));
+}
 
-    playerState.x += dx;
-    playerState.z += dz;
-    const distanceTraveled = Math.hypot(dx, dz);
-    playerState.kmDriven += distanceTraveled / 1000;
-    playerState.fuel = Math.max(0, playerState.fuel - distanceTraveled * 0.0009);
-    playerState.airPressure = Math.min(100, playerState.airPressure + dt * 3);
+/* ==========================================================================
+   23 — CILPA
+   ========================================================================== */
+let lastT = performance.now();
+let acc = 0;
+let hudT = 0;
+let saveT = 0;
 
-    truckGroup.position.set(playerState.x, 0, playerState.z);
-    truckGroup.rotation.y = playerState.a;
+function update(dt) {
+  if (!S.started) return;
 
-    // AI Satiksmes kustība un sadursmes
-    trafficVehicles.forEach(tv => {
-      const seg = tv.segment;
-      const len = Math.hypot(seg[2] - seg[0], seg[3] - seg[1]);
-      tv.progress += tv.direction * tv.speed * dt / len;
-      if (tv.progress > 1 || tv.progress < 0) { tv.direction *= -1; tv.progress = Math.max(0, Math.min(1, tv.progress)); }
-      const cx = seg[0] + (seg[2] - seg[0]) * tv.progress;
-      const cz = seg[1] + (seg[3] - seg[1]) * tv.progress;
-      tv.mesh.position.set(cx, 0.85, cz);
+  if (!S.paused) {
+    // Ievade
+    S.throttle = (keys.KeyW || keys.ArrowUp) ? 1 : 0;
+    S.brake = (keys.KeyS || keys.ArrowDown) ? 1 : 0;
+    S.handbrake = keys.Space ? 1 : 0;
+    const inv = S.settings.invert ? -1 : 1;
+    S.steerTarget = (((keys.KeyA || keys.ArrowLeft) ? 1 : 0) - ((keys.KeyD || keys.ArrowRight) ? 1 : 0)) * (S.settings.sens / 100) * inv;
 
-      if (Math.hypot(cx - playerState.x, cz - playerState.z) < 6.5) {
-        playerState.damage = Math.min(100, playerState.damage + Math.abs(vehicleSpeed) * 0.7);
-        vehicleSpeed *= 0.08;
-        showNotification("💥 Spēcīga sadursme ar satiksmi!");
-      }
-    });
+    if (S.fuel <= 0) { S.throttle = 0; }
+    if (S.air < 8) S.brake = Math.min(S.brake, 0.35);
 
-    // Diennakts un apgaismojums
-    timeOfDay = (timeOfDay + dt / 450) % 1;
-    const sunAngle = timeOfDay * Math.PI * 2;
-    sunLight.position.set(playerState.x + Math.cos(sunAngle) * 350, Math.sin(sunAngle) * 350, playerState.z + 180);
-    sunLight.target.position.set(playerState.x, 0, playerState.z);
+    updatePhysics(dt);
+    updateTraffic(dt);
+    updateWeather(dt);
+    updateDayNight(dt);
+    updateEnforcement(dt);
 
-    const isNight = Math.sin(sunAngle) < 0;
-    sunLight.intensity = Math.max(0.1, Math.sin(sunAngle) * 1.9);
-    ambientLight.intensity = isNight ? 0.08 : 0.5;
-    scene.background.setHSL(0.6, 0.35, isNight ? 0.01 : 0.25);
-    scene.fog.color.copy(scene.background);
-
-    // Kamera
-    let cx, cy, cz, lx, ly, lz;
-    if (cameraMode === 0) {
-      cx = playerState.x - Math.sin(playerState.a) * 18;
-      cz = playerState.z - Math.cos(playerState.a) * 18;
-      cy = 5.8; lx = playerState.x + Math.sin(playerState.a) * 7; lz = playerState.z + Math.cos(playerState.a) * 7; ly = 3.0;
-    } else if (cameraMode === 1) {
-      cx = playerState.x + Math.sin(playerState.a) * 0.5; cz = playerState.z + Math.cos(playerState.a) * 0.5; cy = 3.5;
-      lx = cx + Math.sin(playerState.a) * 55; lz = cz + Math.cos(playerState.a) * 55; ly = 3.5;
+    // Piekabes transformācija
+    if (S.trailer.attached) {
+      trailerGroup.position.set(0, 0, 0);
+      trailerGroup.rotation.y = S.trailer.articulation;
+      trailerGroup.visible = true;
     } else {
-      const t = Date.now() * 0.0003;
-      cx = playerState.x + Math.cos(t) * 35; cz = playerState.z + Math.sin(t) * 35; cy = 13;
-      lx = playerState.x; lz = playerState.z; ly = 2.6;
+      trailerGroup.visible = false;
     }
-    camera.position.lerp(new THREE.Vector3(cx, cy, cz), 0.15);
-    camera.lookAt(lx, ly, lz);
 
-    // Ātruma kontrole pilsētā
-    const inCity = getNearestCityIndex(260) >= 0;
-    const speedKmh = Math.round(Math.abs(vehicleSpeed) * 3.6);
-    $("speed-limit-sign").style.display = inCity ? "block" : "none";
+    // Transportlīdzekļa transformācija
+    truck.position.set(S.x, 0, S.z);
+    truck.rotation.y = S.heading;
+    tractorBody.position.y = S.physics.bob;
+    tractorBody.rotation.z = S.physics.bodyRoll;
+    tractorBody.rotation.x = S.physics.bodyPitch;
 
-    if (inCity && speedKmh > 70) {
-      fineCooldown -= dt;
-      if (fineCooldown <= 0) {
-        fineCooldown = 6;
-        playerState.money = Math.max(0, playerState.money - 150);
-        showNotification("📸 Ātruma kontrole! Sods €150");
+    // Darba laiks
+    if (S.job) {
+      S.job.timeLeft -= dt * (86400 / CFG.dayLength) / 3600 * 3600 / 3600;
+      S.job.timeLeft -= dt * 0.0167;
+      if (S.job.timeLeft < -600) {
+        notify('Piegādes termiņš nokavēts par 10 minūtēm — krava atcelta.', 'bad', 4000);
+        S.job = null;
+        S.trailer.cargoId = null;
       }
     }
 
-    // HUD interfeiss
-    $("kmh").textContent = speedKmh;
-    $("fuel-bar").style.width = playerState.fuel + "%";
-    $("dmg-bar").style.width = playerState.damage + "%";
-    $("air-bar").style.width = playerState.airPressure + "%";
-    
-    const currentCity = getNearestCityIndex();
-    const driverLevel = Math.floor(Math.sqrt(playerState.xp / 30)) + 1;
-    $("hud-top").innerHTML = `👤 <b>${playerName}</b> · Līmenis ${driverLevel}<br>💶 €${playerState.money.toLocaleString("lv")} · 🏢 ${playerState.garages.length} garāžas (${playerState.employees} šoferi)<br>🛣️ ${playerState.kmDriven.toFixed(1)} km · 📦 ${playerState.completedJobs} piegādes<br>🔧 Bojājumi: ${Math.round(playerState.damage)}%` + 
-      (currentCity >= 0 ? `<br>📍 <b>${CITIES[currentCity].n}</b> — <b>E</b> Krava, <b>F</b> Degviela, <b>G</b> Uzlabot, <b>R</b> Remonts, <b>B</b> Garāža, <b>P</b> Algot` : "");
-
-    if (playerState.job) {
-      const dest = CITIES[playerState.job.to];
-      const distToDest = Math.round(Math.hypot(dest.x - playerState.x, dest.z - playerState.z));
-      $("hud-job").innerHTML = `<b>📦 Krava: ${playerState.job.cargo}</b><br>Galamērķis: <b>${dest.n}</b><br>Atlikums: ${distToDest}m · Alga: €${playerState.job.pay}`;
-    } else {
-      $("hud-job").innerHTML = `<b>Nav aktīvas kravas</b><br>Iebrauc pilsētas centrā un nospied <b>E</b>`;
+    // Degviela beigusies
+    if (S.fuel <= 0 && Math.abs(S.speed) < 0.4 && S.throttle) {
+      if (!S._fuelWarn || Date.now() - S._fuelWarn > 12000) {
+        S._fuelWarn = Date.now();
+        notify('Degviela beigusies! Zvanīsim evakuatoru…', 'bad');
+      }
     }
 
-    renderMinimap();
+    Audio2.updateEngine(S.rpm, S.throttle, Math.abs(S.speed));
   }
 
+  // HUD
+  hudT += dt;
+  if (hudT > 0.1) {
+    hudT = 0;
+    renderHud();
+    drawMinimap();
+    updatePrompt();
+    if ($('map-modal').classList.contains('on')) drawMap();
+  }
+
+  // Autosaglabāšana
+  saveT += dt;
+  if (saveT > 30) {
+    saveT = 0;
+    if (S.settings.autosave) { Save.write(); checkAchievements(); }
+  }
+
+  if (camMode !== 1) { /* kamera */ }
+  updateCamera(dt);
+
+  // Satiksmes sadursmes
+  for (const v of traffic) {
+    if (!v.active) continue;
+    const d = dist2(v.mesh.position.x, v.mesh.position.z, S.x, S.z);
+    if (d < 5.4 && Math.abs(S.speed) > 2) {
+      const impact = Math.abs(S.speed);
+      S.damage = Math.min(100, S.damage + impact * 0.55 * diff().damage);
+      S.stats.crashes++;
+      S.speed *= 0.15;
+      S.reputation = clamp(S.reputation - 0.6, 0, 100);
+      Audio2.blip(90, 0.3, 'sawtooth', 0.2);
+      notify('Sadursme!', 'bad', 1800);
+      v.active = false; v.mesh.visible = false; v.cool = 4;
+    }
+  }
+}
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min((now - lastT) / 1000, 0.2);
+  lastT = now;
+  acc += dt;
+  let guard = 0;
+  while (acc >= CFG.fixedStep && guard < 6) {
+    update(CFG.fixedStep);
+    acc -= CFG.fixedStep;
+    guard++;
+  }
+  if (guard >= 6) acc = 0;
   renderer.render(scene, camera);
 }
 
-animate();
+/* ==========================================================================
+   24 — STARTĒŠANA
+   ========================================================================== */
+function buildRpmStrip() {
+  const s = $('rpm-strip');
+  for (let i = 0; i < 26; i++) {
+    const c = el('i');
+    if (i > 21) c.className = 'red';
+    s.appendChild(c);
+  }
+}
+
+function applySettings() {
+  Audio2.setVolume(S.settings.volume);
+  CFG.trafficMax = Math.round(20 + (S.settings.traffic / 100) * 50);
+  renderer.shadowMap.enabled = S.settings.quality !== 'low';
+  renderer.setPixelRatio(S.settings.quality === 'low' ? 1 : Math.min(devicePixelRatio, 2));
+}
+
+function newGame(name, difficulty, capital) {
+  S.name = name.replace(/[^\wāčēģīķļņšūžĀČĒĢĪĶĻŅŠŪŽ. -]/g, '').slice(0, 16) || 'Šoferis';
+  S.difficulty = difficulty;
+  S.money = capital;
+  S.settings.volume = +$('in-vol').value;
+  S.settings.sens = +$('in-sens').value;
+  S.settings.quality = $('in-quality').value;
+  S.settings.auto = $('in-auto').checked;
+  S.settings.invert = $('in-invert').checked;
+  S.settings.cruise = $('in-cruise').checked;
+  S.settings.traffic = +$('in-traffic').value;
+  S.settings.weather = $('in-weather').checked;
+  S.settings.cycle = $('in-cycle').checked;
+  S.settings.autosave = $('in-autosave').checked;
+  launch();
+}
+
+function loadGame(name) {
+  const d = Save.read(name);
+  if (!d) return false;
+  Object.assign(S, {
+    name: d.name, money: d.money, xp: d.xp, level: d.level,
+    loan: d.loan, loanDue: d.loanDue, insurance: d.insurance,
+    fuel: d.fuel, air: d.air, damage: d.damage,
+    wear: d.wear || S.wear, x: d.x, z: d.z, heading: d.heading,
+    upgrades: d.upgrades || S.upgrades, colorIndex: d.colorIndex || 0,
+    licenses: d.licenses || S.licenses, garages: d.garages || S.garages,
+    staff: d.staff || [], fleet: d.fleet || [],
+    stats: d.stats || S.stats, achievements: d.achievements || {},
+    settings: Object.assign(S.settings, d.settings || {}),
+    day: d.day || 1, clock: d.clock ?? S.clock,
+    difficulty: d.difficulty || 'normal',
+    trailer: { attached: d.trailerAttached ?? true, heading: d.heading || 0, articulation: 0, bodyRoll: 0 },
+    job: d.job || null, reputation: d.reputation ?? 50
+  });
+  S.fuelCap = 100 + S.upgrades.tank * 45;
+  launch();
+  return true;
+}
+
+function launch() {
+  $('boot').classList.add('hidden');
+  S.started = true;
+  S.paused = false;
+
+  applySettings();
+  applyPaint();
+  truck.position.set(S.x, 0, S.z);
+  truck.rotation.y = S.heading;
+  trailerGroup.visible = S.trailer.attached;
+  if (S.trailer.attached) S.trailer.heading = S.heading;
+
+  Audio2.init();
+  Audio2.startEngine();
+
+  buildRpmStrip();
+  renderHud();
+  drawMinimap();
+
+  chatLine('', 'CB radio kanāls 19 atvērts. Raksti ar Enter.', true);
+  chatLine('Dispečers', `Sveiks, ${S.name}. Sāc ar kravu biržu tuvākajā terminālī.`, false);
+  notify(`Laipni lūdzam, ${S.name}!`, 'good', 3000);
+  log(`Spēle sākta (${diff().label})`, 'g');
+
+  lastT = performance.now();
+  requestAnimationFrame(frame);
+}
+
+function bindUi() {
+  document.querySelectorAll('.tab').forEach(t => {
+    t.onclick = () => {
+      document.querySelectorAll('.tab').forEach(x => x.classList.remove('on'));
+      t.classList.add('on');
+      ['profile', 'controls', 'settings', 'about'].forEach(n => {
+        $('tab-' + n).classList.toggle('hidden', n !== t.dataset.tab);
+      });
+    };
+  });
+
+  document.querySelectorAll('[data-close]').forEach(b => {
+    b.onclick = () => closeModal(b.dataset.close);
+  });
+
+  document.querySelectorAll('[data-ctab]').forEach(t => {
+    t.onclick = () => {
+      document.querySelectorAll('[data-ctab]').forEach(x => x.classList.remove('on'));
+      t.classList.add('on');
+      renderCompany();
+    };
+  });
+
+  $('btn-start').onclick = () => {
+    const n = $('in-name').value.trim() || 'Šoferis' + randInt(10, 99);
+    newGame(n, $('in-difficulty').value, +$('in-capital').value);
+  };
+
+  $('btn-continue').onclick = () => {
+    const p = Save.profiles();
+    if (!p.length) { notify('Nav saglabātu profilu.', 'bad'); return; }
+    const last = p.map(n => ({ n, d: Save.read(n) })).filter(x => x.d)
+      .sort((a, b) => (b.d.savedAt || 0) - (a.d.savedAt || 0))[0];
+    if (!last) { notify('Nav derīgu saglabāšanu.', 'bad'); return; }
+    loadGame(last.n);
+  };
+
+  $('btn-reset').onclick = () => {
+    const p = Save.profiles();
+    if (!p.length) { notify('Nav ko dzēst.', 'bad'); return; }
+    p.forEach(n => Save.remove(n));
+    notify('Profili dzēsti.', 'good');
+  };
+
+  $('btn-save').onclick = () => { Save.write(); notify('Spēle saglabāta.', 'good'); };
+  $('btn-quit').onclick = () => { Save.write(); location.reload(); };
+  $('btn-open-company').onclick = () => { renderCompany(); openModal('company-modal'); };
+  $('btn-open-stats').onclick = () => { renderStats(); openModal('stats-modal'); };
+  $('btn-open-log').onclick = () => { renderLog(); openModal('log-modal'); };
+  $('btn-open-ach').onclick = () => { renderAch(); openModal('ach-modal'); };
+
+  $('in-vol').oninput = e => { S.settings.volume = +e.target.value; Audio2.setVolume(S.settings.volume); };
+  $('in-sens').oninput = e => { S.settings.sens = +e.target.value; };
+  $('in-quality').onchange = e => { S.settings.quality = e.target.value; };
+  $('in-auto').onchange = e => { S.settings.auto = e.target.checked; };
+  $('in-invert').onchange = e => { S.settings.invert = e.target.checked; };
+  $('in-cruise').onchange = e => { S.settings.cruise = e.target.checked; };
+  $('in-traffic').oninput = e => { S.settings.traffic = +e.target.value; };
+  $('in-weather').onchange = e => { S.settings.weather = e.target.checked; };
+  $('in-cycle').onchange = e => { S.settings.cycle = e.target.checked; };
+  $('in-autosave').onchange = e => { S.settings.autosave = e.target.checked; };
+
+  $('chat-input').addEventListener('focus', () => { chatFocused = true; });
+  $('chat-input').addEventListener('blur', () => { chatFocused = false; });
+
+  // Kartes vilkšana
+  const wrap = $('map-wrap');
+  wrap.addEventListener('mousedown', e => { mapView.drag = true; mapView.px = e.clientX; mapView.py = e.clientY; });
+  addEventListener('mouseup', () => { mapView.drag = false; });
+  addEventListener('mousemove', e => {
+    if (!mapView.drag) return;
+    mapView.x -= (e.clientX - mapView.px) / mapView.scale;
+    mapView.z -= (e.clientY - mapView.py) / mapView.scale;
+    mapView.px = e.clientX; mapView.py = e.clientY;
+    drawMap();
+  });
+  wrap.addEventListener('wheel', e => {
+    e.preventDefault();
+    mapView.scale = clamp(mapView.scale * (e.deltaY > 0 ? 0.88 : 1.14), 0.02, 0.6);
+    drawMap();
+  }, { passive: false });
+
+  addEventListener('beforeunload', () => { if (S.started) Save.write(); });
+}
+
+function saveSoon() {
+  clearTimeout(saveSoon._t);
+  saveSoon._t = setTimeout(() => { if (S.started) Save.write(); }, 1200);
+}
+
+/* --- Palaišana ------------------------------------------------------------ */
+(function boot() {
+  initScene();
+  buildCameras();
+  bindUi();
+  renderHud();
+  drawMinimap();
+
+  // Sākuma kamera
+  camera.position.set(0, 26, 40);
+  camera.lookAt(0, 0, 0);
+
+  // Saglabāto profilu skaits
+  const count = Save.profiles().length;
+  $('btn-continue').disabled = count === 0;
+  $('in-name').value = 'Šoferis' + randInt(100, 999);
+
+  // Fona cilpa sākuma ekrānam
+  (function idle() {
+    requestAnimationFrame(idle);
+    const t = performance.now() * 0.0002;
+    camera.position.set(Math.cos(t) * 60, 30, Math.sin(t) * 60);
+    camera.lookAt(0, 2, 0);
+    updateDayNight(0.016);
+    renderer.render(scene, camera);
+  })();
+})();
 </script>
 </body>
 </html>
